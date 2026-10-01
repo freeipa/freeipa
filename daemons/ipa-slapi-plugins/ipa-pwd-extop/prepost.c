@@ -1109,11 +1109,60 @@ static int ipapwd_post_updatecfg(Slapi_PBlock *pb)
     return 0;
 }
 
+/* passwordgraceusertime is excluded from replication so each server keeps
+ * its own grace login counter. When a password change is replicated in,
+ * reset the local counter just like the originating server did. The reset
+ * itself is not replicated either, so it does not generate extra traffic. */
+static int ipapwd_repl_reset_grace(Slapi_PBlock *pb)
+{
+    LDAPMod **mods = NULL;
+    Slapi_Entry *entry = NULL;
+    Slapi_Mods *smods;
+    bool pwd_changed = false;
+    int ret;
+    int i;
+
+    ret = slapi_pblock_get(pb, SLAPI_MODIFY_MODS, &mods);
+    if (ret != 0) {
+        LOG_FATAL("slapi_pblock_get failed!?\n");
+        return 0;
+    }
+    for (i = 0; mods && mods[i]; i++) {
+        /* krbLastPwdChange is set by the originating server on every
+         * password change and is replicated */
+        if ((mods[i]->mod_op & ~LDAP_MOD_BVALUES) != LDAP_MOD_DELETE &&
+            strcasecmp(mods[i]->mod_type, "krbLastPwdChange") == 0) {
+            pwd_changed = true;
+            break;
+        }
+    }
+    if (!pwd_changed)
+        return 0;
+
+    /* An absent value already counts as zero, only write if needed */
+    ret = slapi_pblock_get(pb, SLAPI_ENTRY_POST_OP, &entry);
+    if (ret != 0) {
+        LOG_FATAL("slapi_pblock_get failed!?\n");
+        return 0;
+    }
+    if (entry == NULL ||
+        slapi_entry_attr_get_int(entry, "passwordgraceusertime") == 0)
+        return 0;
+
+    smods = slapi_mods_new();
+    slapi_mods_add_string(smods, LDAP_MOD_REPLACE,
+                          "passwordgraceusertime", "0");
+    ret = ipapwd_apply_mods(slapi_entry_get_dn_const(entry), smods);
+    slapi_mods_free(&smods);
+
+    return ret;
+}
+
 static int ipapwd_post_modadd(Slapi_PBlock *pb)
 {
     void *op;
     struct ipapwd_operation *pwdop = NULL;
-    Slapi_Mods *smods;
+    Slapi_Mods *smods = NULL;
     Slapi_Value **pwvals = NULL;
     int ret = 0;
     char *errMsg = "Internal operations error\n";
@@ -1121,6 +1170,7 @@ static int ipapwd_post_modadd(Slapi_PBlock *pb)
     char *principal = NULL;
     Slapi_Value *ipahost = NULL;
     Slapi_Value *zero = NULL;
+    int is_repl_op = 0;
 
     LOG_TRACE("=>\n");
 
@@ -1130,6 +1180,29 @@ static int ipapwd_post_modadd(Slapi_PBlock *pb)
     ret = slapi_pblock_get(pb, SLAPI_OPERATION, &op);
     if (ret != 0) {
         LOG_FATAL("slapi_pblock_get failed!?\n");
+        return 0;
+    }
+
+    /* the pre-op skips replicated operations, so pwdop is never set up
+     * for them; handle the grace counter reset separately */
+    ret = slapi_pblock_get(pb, SLAPI_IS_REPLICATED_OPERATION, &is_repl_op);
+    if (ret != 0) {
+        LOG_FATAL("slapi_pblock_get failed!?\n");
+        return 0;
+    }
+    if (is_repl_op) {
+        if (slapi_op_get_type(op) == SLAPI_OPERATION_MODIFY) {
+            ret = ipapwd_repl_reset_grace(pb);
+            if (ret) {
+                /* Abort the transaction so the supplier retries the
+                 * change instead of leaving a stale grace counter */
+                LOG_FATAL("Failed to reset passwordgraceusertime on "
+                          "replicated password change\n");
+                errMsg = "Failed to reset password grace counter\n";
+                ret = LDAP_OPERATIONS_ERROR;
+                goto done;
+            }
+        }
         return 0;
     }
 
