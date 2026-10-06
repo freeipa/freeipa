@@ -4264,19 +4264,34 @@ static bool init_sam_from_ldap(struct ipasam_private *ipasam_state,
 			DEBUG(5, ("NT hash from LDAP has the wrong size. "
 					  "Perhaps password was not re-set?\n"));
 		} else {
-			volatile char *q = (void *) nthash.data;
-			size_t qlen = nthash.length;
+			/* Check for zeroed NT hash (AllowNThash disabled sentinel) */
+			if (nthash.length == NT_HASH_LEN) {
+				uint8_t zero_check = 0;
+				size_t i;
 
-			if (!pdb_set_nt_passwd(sampass, nthash.data, PDB_SET)) {
-				DEBUG(5, ("Failed to set NT hash.\n"));
-			}
-
-			if (q != NULL) {
-				/* nthash.length might be 0 on this path,
-				 * we want to skip in this case */
-				while (nthash.length && qlen--) {
-					*q++ = '\0';
+				for (i = 0; i < NT_HASH_LEN; i++) {
+					zero_check |= ((uint8_t *)nthash.data)[i];
 				}
+
+				if (zero_check == 0) {
+					DEBUG(5, ("NT hash is zeroed (AllowNThash disabled), treating as absent.\n"));
+					/* Skip pdb_set_nt_passwd and memory wipe - no valid hash to set */
+				} else {
+					volatile char *q = (void *) nthash.data;
+					size_t qlen = nthash.length;
+
+					if (!pdb_set_nt_passwd(sampass, nthash.data, PDB_SET)) {
+						DEBUG(5, ("Failed to set NT hash.\n"));
+					}
+
+					if (q != NULL) {
+						while (qlen--) {
+							*q++ = '\0';
+						}
+					}
+				}
+			} else {
+				DEBUG(9, ("NT hash has zero length, treating as absent.\n"));
 			}
 		}
 	} else {
