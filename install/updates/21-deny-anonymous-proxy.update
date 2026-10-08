@@ -1,0 +1,24 @@
+# No anonymous bind may ever act as another identity.
+#
+# An RFC 4370 proxied-authorization control makes 389-ds evaluate the operation
+# as the identity the control names, but the question "is this connection allowed
+# to proxy at all?" is answered separately, against the identity that is really
+# bound (aclplugin.c builds the proxy aclpb from SLAPI_REQUESTOR_DN, acl.c then
+# requires the proxy right on the target entry of the operation). A single ACI
+# that grants 'proxy' to an anonymous bind therefore lets that connection act as
+# any identity it names, including admin, for everything the ACI covers.
+#
+# The rule denies proxy to userdn != "ldap:///all": there is no authmethod value
+# that means "the client sent no credentials" (authmethod="none" in an ACI
+# always evaluates to true), and the empty DN of an anonymous simple bind or a
+# SASL ANONYMOUS bind is the only ACI-expressible marker of a credential-less
+# bind, while any authenticated bind has a real DN and matches "ldap:///all".
+#
+# 389-ds rewrites every "deny" rule as "deny absolute" while parsing an ACI
+# (aclparse.c), and that is what gives a deny precedence over any allow granted
+# by the same or a parent entry.
+#
+# Directory Manager is exempt because it is never required to hold a proxy right.
+# targetattr is not evaluated for the proxy right, so it is left out here.
+dn: cn=config
+add:aci: (version 3.0; acl "Deny proxied authorization for anonymous binds"; deny absolute (proxy) userdn != "ldap:///all";)
