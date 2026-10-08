@@ -110,7 +110,11 @@ ipa_kdb_tests_SOURCES += ipa_kdb_kdcpolicy.c
 endif
 
 ipa_kdb_tests_CFLAGS = $(CMOCKA_CFLAGS)
-ipa_kdb_tests_LDFLAGS = -L$(libdir)/samba -Wl,-rpath=$(libdir)/samba
+# samba private libraries live in the directory samba itself reports via
+# pkg-config (SAMBA40EXTRA_LIBPATH, the same path configure used to detect
+# them in server.m4), which is not necessarily $(libdir) - e.g. Fedora 44
+# uses an arch-neutral /usr/lib while samba still installs to /usr/lib64.
+ipa_kdb_tests_LDFLAGS = $(SAMBA40EXTRA_LIBPATH)
 ipa_kdb_tests_LDADD =          \
        $(CMOCKA_LIBS)          \
        $(KRB5_LIBS)            \
