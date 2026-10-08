@@ -123,9 +123,25 @@ default:schema-compat-entry-attribute: objectclass=ieee802Device
 default:schema-compat-entry-attribute: cn=%{fqdn}
 default:schema-compat-entry-attribute: macAddress=%{macAddress}
 
-# Enable anonymous VLV browsing for Solaris
+# Enable anonymous VLV browsing for Solaris clients.
+#
+# The 'proxy' right is deliberately not granted here. 389-ds only consults the
+# PROXY right when the client sends an RFC 4370 proxied-authorization control,
+# and it evaluates that check against the identity that is really bound, not the
+# identity the control asks to assume (aclplugin.c builds the proxy aclpb from
+# SLAPI_REQUESTOR_DN, acl.c then requires the proxy right on the target entry).
+# Granting it to ldap:///anyone therefore let an unauthenticated client act as
+# any identity it named, including admin, and combine that with the ADD rights
+# FreeIPA delegates under cn=config. Using VLV itself only needs read access to
+# this feature entry (back-ldbm/ldbm_search.c), so anonymous VLV browsing keeps
+# working without it. 'only' also rewrites the ACI left on existing
+# installations by earlier versions.
+#
+# Additionally tighten ldap:///anyone to ldap:///all to force VLV only for
+# authenticated users. Old Solaris systems might fail and need to be given a
+# system account to use.
 dn: oid=2.16.840.1.113730.3.4.9,cn=features,cn=config
-only:aci: (targetattr !="aci")(version 3.0; acl "VLV Request Control"; allow (read, search, compare, proxy) userdn = "ldap:///anyone"; )
+only:aci: (targetattr !="aci")(version 3.0; acl "VLV Request Control"; allow (read, search, compare) userdn = "ldap:///all"; )
 
 dn: cn=sudoers,cn=Schema Compatibility,cn=plugins,cn=config
 only:schema-compat-entry-rdn:%ifeq("ipaEnabledFlag", "FALSE", "DISABLED", "cn=%{cn}")
