@@ -4,6 +4,7 @@
 """Tests for krbPrincipalMatch matching rule plugin"""
 from __future__ import absolute_import
 
+import base64
 import textwrap
 
 from ipatests.test_integration.base import IntegrationTest
@@ -91,6 +92,31 @@ class TestKrbPrincipalMatch(IntegrationTest):
         )
         assert 'krbPrincipalName: admin@{}'.format(realm) in result.stdout_text
 
+    def test_extensible_match_whitespace(self):
+        """krbPrincipalMatch ignores insignificant whitespace (RFC 4517)
+
+        A whitespace-padded assertion must resolve to the same entry as
+        the plain one, exactly like every consumer of these attributes
+        does: the KDC principal lookup filter (caseIgnoreIA5Match), the
+        native equality matching (caseExactIA5Match) and the SASL-to-DN
+        identity mapping all treat leading/trailing spaces as
+        insignificant.
+        """
+        realm = self.master.domain.realm
+        suffix = self.master.domain.basedn
+
+        for assertion in ('admin@{} '.format(realm),
+                          ' admin@{}'.format(realm),
+                          'admin@{}  '.format(realm)):
+            result = tasks.ldapsearch_dm(
+                self.master,
+                str(suffix),
+                ['(krbPrincipalName:krbPrincipalMatch:={})'.format(assertion),
+                 'krbPrincipalName'],
+            )
+            assert 'krbPrincipalName: admin@{}'.format(
+                realm) in result.stdout_text
+
     def test_duplicate_principal_rejected(self):
         """Adding an entry with an already-existing principal is rejected"""
         realm = self.master.domain.realm
@@ -143,6 +169,55 @@ class TestKrbPrincipalMatch(IntegrationTest):
             result = tasks.ldapadd_dm(self.master, ldif2, raiseonerr=False)
             assert result.returncode != 0
         finally:
+            tasks.ldapdelete_dm(self.master, svc_dn, raiseonerr=False)
+
+    def test_whitespace_padded_duplicate_rejected(self):
+        """A principal differing only by insignificant whitespace is a
+        duplicate.
+
+        The uniqueness guard must agree with the whitespace-insensitive
+        consumers of Kerberos names: 'testmr5/host@REALM ' may not be
+        claimed by another entry while 'testmr5/host@REALM' exists
+        (incomplete fix of CVE-2025-4404 / CVE-2025-7493).
+        """
+        realm = self.master.domain.realm
+        suffix = self.master.domain.basedn
+
+        svc = 'testmr5/{}'.format(self.master.hostname)
+        svc_dn, ldif = service_entry_ldif(svc, realm, suffix)
+        tasks.ldapadd_dm(self.master, ldif)
+
+        dup_dns = []
+        try:
+            padded_values = (
+                '{}@{} '.format(svc, realm),
+                ' {}@{}'.format(svc, realm),
+                '{}@{}  '.format(svc, realm),
+            )
+            for i, padded in enumerate(padded_values):
+                dup_dn = 'cn=wsdup{},cn=services,cn=accounts,{}'.format(
+                    i, suffix)
+                dup_dns.append(dup_dn)
+                # Submit the padded value in LDIF base64 form: plain
+                # values drop the spaces directly after the colon when
+                # parsed, which would silently erase the leading padding
+                # under test; '::' delivers the value byte-exact
+                # (RFC 2849).
+                b64 = base64.b64encode(padded.encode()).decode()
+                ldif2 = textwrap.dedent("""\
+                    dn: {dn}
+                    objectClass: top
+                    objectClass: krbPrincipalAux
+                    objectClass: krbTicketPolicyAux
+                    krbPrincipalName:: {b64}
+                """).format(dn=dup_dn, b64=b64)
+
+                result = tasks.ldapadd_dm(self.master, ldif2,
+                                          raiseonerr=False)
+                assert result.returncode != 0
+        finally:
+            for dup_dn in dup_dns:
+                tasks.ldapdelete_dm(self.master, dup_dn, raiseonerr=False)
             tasks.ldapdelete_dm(self.master, svc_dn, raiseonerr=False)
 
     def test_different_principals_allowed(self):
