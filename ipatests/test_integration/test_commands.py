@@ -2734,11 +2734,10 @@ class TestIPACommandWithoutReplica(IntegrationTest):
         base_dn = str(master.domain.basedn)
         hostname = master.hostname
         realm = master.domain.realm
-        principal = f'test/{hostname}@{realm}'
         entry_ldif_template = textwrap.dedent("""
             dn: krbprincipalname={principal},cn=services,cn=accounts,{base_dn}
             changetype: add
-            ipakrbprincipalalias: test/{hostname}@{realm}
+            ipakrbprincipalalias: {principal}
             krbprincipalname: {principal}
             objectclass: ipakrbprincipal
             objectclass: ipaobject
@@ -2746,15 +2745,9 @@ class TestIPACommandWithoutReplica(IntegrationTest):
             objectclass: krbprincipal
             objectclass: krbprincipalaux
             objectclass: top
-            krbcanonicalname: {user}@{realm}
+            {canonical_line}
             managedby: fqdn={hostname},cn=computers,cn=accounts,{base_dn}
         """)
-        entry_ldif = entry_ldif_template.format(
-            base_dn=base_dn,
-            hostname=hostname,
-            principal=principal,
-            realm=realm,
-            user='admin')
         tasks.kdestroy_all(master)
         master.run_command(
             ['kinit', '-kt', '/etc/krb5.keytab', f'host/{hostname}@{realm}'])
@@ -2763,25 +2756,44 @@ class TestIPACommandWithoutReplica(IntegrationTest):
             '-Y',
             'GSSAPI'
         ]
-        result = master.run_command(args, stdin_text=entry_ldif,
-                                    raiseonerr=False)
-        assert "entry with the same attribute value" in result.stderr_text
 
-        # Now try with root@realm instead of admin@realm
-        entry_ldif = entry_ldif_template.format(
-            base_dn=base_dn,
-            hostname=hostname,
-            principal=principal,
-            realm=realm,
-            user='root')
-        args = [
-            'ldapmodify',
-            '-Y',
-            'GSSAPI'
-        ]
-        result = master.run_command(args, stdin_text=entry_ldif,
-                                    raiseonerr=False)
-        assert "entry with the same attribute value" in result.stderr_text
+        # No entry other than the real admin or root may claim their
+        # Kerberos name. The claim must be rejected regardless of
+        # insignificant whitespace: the krbPrincipalMatch uniqueness guard
+        # has to treat spaces the way every consumer of these attributes
+        # does (the KDC principal lookup filter, the native
+        # caseExactIA5Match equality matching and the SASL-to-DN identity
+        # mapping all ignore leading/trailing spaces and collapse internal
+        # runs per RFC 4517). Otherwise an enrolled host could take over
+        # an identity the KDC canonicalizes to admin@realm (incomplete
+        # fix of CVE-2025-4404 / CVE-2025-7493).
+        for i, user in enumerate(['admin', 'root']):
+            for j, canonical in enumerate([
+                f'{user}@{realm}',
+                f'{user}@{realm} ',
+                f'{user}@{realm}  ',
+                f' {user}@{realm}',
+                f'  {user}@{realm} ',
+            ]):
+                principal = f'test{i}{j}/{hostname}@{realm}'
+                if canonical != canonical.strip():
+                    # LDIF parsers drop the spaces directly after the
+                    # colon in plain values, which would silently erase
+                    # the leading padding under test; the base64 form
+                    # (RFC 2849) delivers the value byte-exact.
+                    canonical_line = 'krbcanonicalname:: ' + \
+                        base64.b64encode(canonical.encode()).decode()
+                else:
+                    canonical_line = f'krbcanonicalname: {canonical}'
+                entry_ldif = entry_ldif_template.format(
+                    base_dn=base_dn,
+                    hostname=hostname,
+                    principal=principal,
+                    canonical_line=canonical_line)
+                result = master.run_command(args, stdin_text=entry_ldif,
+                                            raiseonerr=False)
+                assert "entry with the same attribute value" in \
+                    result.stderr_text
         tasks.kdestroy_all(master)
 
     def test_no_request_pac(self):
