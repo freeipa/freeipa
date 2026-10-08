@@ -455,6 +455,205 @@ class TestSMB(IntegrationTest):
         )
         self.check_repeated_smb_mount(mount_options)
 
+    @skip_if_fips()
+    def test_smb_failed_logins_count_towards_lockout(self):
+        """Failed NTLM logons must be counted and lock the account out.
+
+        An NTLM logon is verified by Samba against the NT hash of the user,
+        so it reaches neither the KDC nor the LDAP bind callbacks which
+        otherwise maintain krbLoginFailedCount. Without the counter the
+        account lockout does not apply to SMB at all and the password can be
+        guessed online without a limit.
+        """
+        # ntlm_failure() exists only while the Samba regression it tracks
+        # (issue 9999) is live; trees where the method is gone have working
+        # NTLM and the test runs.
+        if getattr(self, 'ntlm_failure', None) and self.ntlm_failure():
+            pytest.skip(
+                'NTLM authentication is broken in this Samba version, '
+                'see https://codeberg.org/freeipa/freeipa/issues/9999')
+
+        user = 'smb_lockout_user'
+        password = 'SecretLockout1'
+        group = 'smb_lockout_group'
+        max_fail = 3
+        unc = '//{}'.format(self.smbserver.hostname)
+
+        # A policy of its own, so that the test does not depend on the
+        # limits of the realm and does not lock out any other account.
+        tasks.kinit_admin(self.master)
+        self.master.run_command(['ipa', 'group-add', group])
+        self.master.run_command([
+            'ipa', 'pwpolicy-add', group,
+            '--priority', '2',
+            '--maxfail', str(max_fail),
+            '--failinterval', '60',
+            '--lockouttime', '600'])
+        tasks.create_active_user(self.master, user, password=password)
+        tasks.kinit_admin(self.master)
+        self.master.run_command(['ipa', 'group-add-member', group,
+                                 '--users', user])
+
+        # The failures have to be seen by the SMB side alone: when Kerberos
+        # is allowed the KDC counts them as well and the test would say
+        # nothing about the passdb backend. smbclient grew --use-kerberos
+        # later; before it Kerberos was only used with -k, so there the
+        # option is simply left out.
+        # https://codeberg.org/freeipa/freeipa/issues/8926
+        res = self.smbclient.run_command(['smbclient', '-h'],
+                                         raiseonerr=False)
+        if '--use-kerberos' in res.stderr_text:
+            ntlm_only = ['--use-kerberos=off']
+        else:
+            ntlm_only = []
+
+        # smbclient without -W sends the workgroup of the local machine,
+        # which is not the domain of the server side for a plain client:
+        # the logon then arrives at the domain controller for a foreign
+        # domain and is refused with NT_STATUS_NO_SUCH_USER without ever
+        # reaching the passdb.
+        own_domain = self.smbserver.run_command(
+            ['wbinfo', '--own-domain']).stdout_text.strip()
+
+        def smb_logon(login_password):
+            tasks.kdestroy_all(self.smbclient)
+            return self.smbclient.run_command(
+                (['smbclient', '-W', own_domain] + ntlm_only + ['-L', unc,
+                 '-U', '{}%{}'.format(user, login_password)]),
+                raiseonerr=False)
+
+        def smb_logon_output(result):
+            # smbclient prints the NT status line to stdout unless it
+            # is asked to use stderr.
+            return result.stdout_text + result.stderr_text
+
+        try:
+            # The logons below mean nothing if winbind has no working
+            # connection to the domain controller: every attempt would
+            # fail with NT_STATUS_LOGON_FAILURE before reaching the
+            # passdb, which is indistinguishable from a refused logon.
+            # See https://codeberg.org/freeipa/freeipa/issues/10101
+            self.smbserver.run_command(['wbinfo', '--ping-dc'])
+
+            # Raise the Samba debug level so that a winbind failure to
+            # even send the NETLOGON SamLogon is captured in the logs;
+            # the collected logs are the only record of it, the default
+            # level 1 is silent about it.
+            self.smbserver.run_command(
+                ['smbcontrol', 'all', 'debug', '10'], raiseonerr=False)
+
+            for _attempt in range(max_fail):
+                result = smb_logon('WrongPassword1')
+                assert result.returncode != 0
+                # A wrong password is a plain logon failure; anything
+                # else means the attempt did not reach the password
+                # check at all.
+                output = smb_logon_output(result)
+                assert 'NT_STATUS_LOGON_FAILURE' in output, output
+
+            # The account is locked out now, the correct password does not
+            # authenticate until the lockout duration has passed.
+            result = smb_logon(password)
+            assert result.returncode != 0
+            # The lockout, not the password check, must refuse the
+            # logon: NT_STATUS_LOGON_FAILURE here would mean the counter
+            # never reached the account.
+            output = smb_logon_output(result)
+            assert 'NT_STATUS_ACCOUNT_LOCKED_OUT' in output, output
+
+            tasks.kinit_admin(self.master)
+            result = self.master.run_command(['ipa', 'user-show', user,
+                                              '--all'])
+            assert 'krbloginfailedcount: {}'.format(max_fail) in \
+                result.stdout_text.lower()
+        finally:
+            self.smbserver.run_command(
+                ['smbcontrol', 'all', 'debug', '1'], raiseonerr=False)
+            tasks.kinit_admin(self.master)
+            self.master.run_command(['ipa', 'user-del', user],
+                                    raiseonerr=False)
+            self.master.run_command(['ipa', 'pwpolicy-del', group],
+                                    raiseonerr=False)
+            self.master.run_command(['ipa', 'group-del', group],
+                                    raiseonerr=False)
+
+    @skip_if_fips()
+    def test_smb_disabled_user_cannot_authenticate(self):
+        """A user disabled with ipa user-disable must not log on over SMB.
+
+        FreeIPA stores a disabled account as nsAccountLock: true.  The KDB
+        maps that to KRB5_KDB_DISALLOW_ALL_TIX, so no Kerberos ticket is
+        issued; the SMB side has to refuse the NTLM logon too, or disabling
+        an account leaves its NT hash working.
+        """
+        if getattr(self, 'ntlm_failure', None) and self.ntlm_failure():
+            pytest.skip(
+                'NTLM authentication is broken in this Samba version, '
+                'see https://codeberg.org/freeipa/freeipa/issues/9999')
+
+        user = 'smb_disabled_user'
+        password = 'SecretDisabled1'
+        unc = '//{}'.format(self.smbserver.hostname)
+
+        tasks.kinit_admin(self.master)
+        tasks.create_active_user(self.master, user, password=password)
+        tasks.kinit_admin(self.master)
+
+        res = self.smbclient.run_command(['smbclient', '-h'],
+                                         raiseonerr=False)
+        if '--use-kerberos' in res.stderr_text:
+            ntlm_only = ['--use-kerberos=off']
+        else:
+            ntlm_only = []
+
+        # See the lockout test: the domain has to be sent explicitly.
+        own_domain = self.smbserver.run_command(
+            ['wbinfo', '--own-domain']).stdout_text.strip()
+
+        def smb_logon(login_password):
+            tasks.kdestroy_all(self.smbclient)
+            return self.smbclient.run_command(
+                (['smbclient', '-W', own_domain] + ntlm_only + ['-L', unc,
+                 '-U', '{}%{}'.format(user, login_password)]),
+                raiseonerr=False)
+
+        def smb_logon_output(result):
+            # smbclient prints the NT status line to stdout unless it
+            # is asked to use stderr.
+            return result.stdout_text + result.stderr_text
+
+        try:
+            # Refuse to run the logons without a working winbind
+            # connection to the domain controller, see the lockout test.
+            self.smbserver.run_command(['wbinfo', '--ping-dc'])
+
+            # See the lockout test: capture why a SamLogon might not
+            # even be sent, the default debug level 1 is silent.
+            self.smbserver.run_command(
+                ['smbcontrol', 'all', 'debug', '10'], raiseonerr=False)
+
+            # While active, the password authenticates over NTLM.
+            assert smb_logon(password).returncode == 0
+
+            tasks.kinit_admin(self.master)
+            self.master.run_command(['ipa', 'user-disable', user])
+
+            # nsAccountLock must reach the passdb: the same password that
+            # just worked has to be refused now.
+            result = smb_logon(password)
+            assert result.returncode != 0
+            # The disabled state, not the password check, must refuse
+            # the logon: NT_STATUS_LOGON_FAILURE here would mean the
+            # account state never reached the passdb.
+            output = smb_logon_output(result)
+            assert 'NT_STATUS_ACCOUNT_DISABLED' in output, output
+        finally:
+            self.smbserver.run_command(
+                ['smbcontrol', 'all', 'debug', '1'], raiseonerr=False)
+            tasks.kinit_admin(self.master)
+            self.master.run_command(['ipa', 'user-del', user],
+                                    raiseonerr=False)
+
     def test_uninstall_samba(self):
         self.smbserver.run_command(['ipa-client-samba', '--uninstall', '-U'])
         res = self.smbserver.run_command(
