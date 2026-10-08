@@ -103,6 +103,12 @@ bool E_md4hash(const char *passwd, uint8_t p16[16]); /* available in libcliauth-
 #define LDAP_ATTRIBUTE_ASSOCIATED_DOMAIN "associatedDomain"
 #define LDAP_ATTRIBUTE_DISPLAYNAME "displayName"
 #define LDAP_ATTRIBUTE_DESCRIPTION "description"
+#define LDAP_ATTRIBUTE_KRB_LOGIN_FAILED_COUNT "krbLoginFailedCount"
+#define LDAP_ATTRIBUTE_KRB_LAST_FAILED_AUTH "krbLastFailedAuth"
+#define LDAP_ATTRIBUTE_KRB_PWD_POLICY_REFERENCE "krbPwdPolicyReference"
+#define LDAP_ATTRIBUTE_KRB_PWD_MAX_FAILURE "krbPwdMaxFailure"
+#define LDAP_ATTRIBUTE_KRB_PWD_FAILURE_COUNT_INTERVAL "krbPwdFailureCountInterval"
+#define LDAP_ATTRIBUTE_KRB_PWD_LOCKOUT_DURATION "krbPwdLockoutDuration"
 
 #define LDAP_OBJ_KRB_PRINCIPAL "krbPrincipal"
 #define LDAP_OBJ_KRB_PRINCIPAL_AUX "krbPrincipalAux"
@@ -148,6 +154,21 @@ const struct dom_sid global_sid_Builtin = { 1, 1, {0,0,0,0,0,5},
 /* With Samba 4.7 ldapsam_privates structure is not public anymore.
  * FreeIPA needs to use own structure */
 
+/* Password policy of an account as far as the account lockout is concerned. */
+struct ipasam_pwd_policy {
+	char *dn;
+	uint32_t max_failure;
+	uint32_t failcnt_interval;
+	uint32_t lockout_duration;
+	time_t cached_at;
+};
+
+/* More than one policy is kept in memory because accounts can be assigned to
+ * the password policy of their groups. */
+#define IPA_MAX_PWD_POLICIES 8
+/* How long a cached password policy is trusted before it is read again. */
+#define PWD_POLICY_TTL 300
+
 struct ipasam_private {
 	struct smbldap_state *ldap_state;
 	/* Former statics */
@@ -169,6 +190,10 @@ struct ipasam_private {
 	struct sss_idmap_ctx *idmap_ctx;
 	uint32_t supported_enctypes;
 	bool fips_enabled;
+	/* Password policies used for the account lockout on the SMB side.
+	 * The values are seconds, 0 means 'not limited'. */
+	struct ipasam_pwd_policy **pwd_policies;
+	size_t num_pwd_policies;
 };
 
 
@@ -3554,6 +3579,422 @@ done:
 	return ret;
 }
 
+/*
+ * Account lockout for logons over SMB.
+ *
+ * NTLM logons are verified by Samba against the NT hash in ipaNTHash and
+ * never reach the KDC (ipa-kdb) or the LDAP bind callbacks (ipa-lockout)
+ * which otherwise maintain krbLoginFailedCount. If the counter is not
+ * maintained here as well the account lockout is neither counted nor
+ * enforced on this protocol and the password can be brute forced online
+ * without a limit.
+ *
+ * The state is read from and written back to the same attributes the other
+ * components use and follows their rules: krbPwdMaxFailure failed logons
+ * lock the account for krbPwdLockoutDuration seconds, the counter is reset
+ * once krbPwdFailureCountInterval seconds passed without a failed logon and
+ * it is only kept while a lockout is configured.
+ */
+
+/* Length of 'YYYYMMDDHHMMSSZ' including the terminating zero. */
+#define IPA_GENERALIZED_TIME_SIZE 16
+
+static bool ipasam_generalized_time_to_time(const char *value, time_t *_time)
+{
+	struct tm tm = {0};
+	unsigned int year;
+	unsigned int mon;
+	unsigned int day;
+	unsigned int hour;
+	unsigned int min;
+	unsigned int sec;
+
+	if (sscanf(value, "%4u%2u%2u%2u%2u%2u",
+		   &year, &mon, &day, &hour, &min, &sec) != 6) {
+		return false;
+	}
+
+	tm.tm_year = year - 1900;
+	tm.tm_mon = mon - 1;
+	tm.tm_mday = day;
+	tm.tm_hour = hour;
+	tm.tm_min = min;
+	tm.tm_sec = sec;
+
+	*_time = timegm(&tm);
+
+	return true;
+}
+
+static void ipasam_time_to_generalized_time(char *buffer, size_t buffer_size,
+					    time_t time_now)
+{
+	struct tm utctime;
+
+	gmtime_r(&time_now, &utctime);
+	strftime(buffer, buffer_size, "%Y%m%d%H%M%SZ", &utctime);
+}
+
+/* Password policy of the account in [entry]: the one the entry references or
+ * the policy of the realm if it references none, which is the same rule the
+ * KDB follows. */
+static struct ipasam_pwd_policy *
+ipasam_get_pwd_policy(struct ipasam_private *ipasam_state, LDAPMessage *entry)
+{
+	const char *attr_list[] = {
+					LDAP_ATTRIBUTE_KRB_PWD_MAX_FAILURE,
+					LDAP_ATTRIBUTE_KRB_PWD_FAILURE_COUNT_INTERVAL,
+					LDAP_ATTRIBUTE_KRB_PWD_LOCKOUT_DURATION,
+					NULL
+				  };
+	struct ipasam_pwd_policy *policy = NULL;
+	struct ipasam_pwd_policy *stale = NULL;
+	struct ipasam_pwd_policy **policies;
+	LDAPMessage *result = NULL;
+	LDAPMessage *policy_entry = NULL;
+	char *policy_dn;
+	size_t c;
+	bool ok;
+	int ret;
+
+	policy_dn = get_single_attribute(ipasam_state, priv2ld(ipasam_state),
+					 entry,
+					 LDAP_ATTRIBUTE_KRB_PWD_POLICY_REFERENCE);
+	if (policy_dn == NULL) {
+		policy_dn = talloc_asprintf(ipasam_state,
+					    "cn=global_policy,cn=%s,cn=kerberos,%s",
+					    ipasam_state->realm,
+					    ipasam_state->base_dn);
+	}
+	if (policy_dn == NULL) {
+		DEBUG(0, ("Failed to compose the password policy DN.\n"));
+		return NULL;
+	}
+
+	for (c = 0; c < ipasam_state->num_pwd_policies; c++) {
+		if (strcasecmp(ipasam_state->pwd_policies[c]->dn,
+			      policy_dn) == 0) {
+			policy = ipasam_state->pwd_policies[c];
+			if (time(NULL) < policy->cached_at + PWD_POLICY_TTL) {
+				goto done;
+			}
+			/* fall through and read it again below, replacing
+			 * the cached copy in place */
+			stale = policy;
+			break;
+		}
+	}
+
+	ret = smbldap_search(ipasam_state->ldap_state, policy_dn,
+			    LDAP_SCOPE_BASE, "(objectclass=*)", attr_list, 0,
+			    &result);
+	if (ret != LDAP_SUCCESS) {
+		if (stale == NULL) {
+			DEBUG(1, ("Failed to read the password policy [%s]: %s\n",
+				 policy_dn, ldap_err2string(ret)));
+			goto done;
+		}
+		/* A policy that cannot be read now is still a better answer
+		 * than none: the last known lockout rules apply. */
+		DEBUG(2, ("Failed to refresh the password policy [%s], "
+			 "using the one from %lld seconds ago: %s\n",
+			 policy_dn, (long long)(time(NULL) - stale->cached_at),
+			 ldap_err2string(ret)));
+		policy = stale;
+		goto done;
+	}
+
+	policy_entry = ldap_first_entry(priv2ld(ipasam_state), result);
+	if (policy_entry == NULL) {
+		if (stale != NULL) {
+			/* The policy entry is gone; keep the last known
+			 * rules rather than dropping the account lockout. */
+			DEBUG(2, ("The password policy [%s] is gone, using "
+				 "the one from %lld seconds ago.\n",
+				 policy_dn,
+				 (long long)(time(NULL) - stale->cached_at)));
+			policy = stale;
+			goto done;
+		}
+		DEBUG(1, ("No password policy entry [%s] found.\n", policy_dn));
+		goto done;
+	}
+
+	policy = talloc_zero(ipasam_state, struct ipasam_pwd_policy);
+	if (policy == NULL) {
+		goto done;
+	}
+	policy->dn = talloc_move(policy, &policy_dn);
+	policy->cached_at = time(NULL);
+
+	ok = get_uint32_t_from_ldap_msg(ipasam_state, policy_entry,
+					LDAP_ATTRIBUTE_KRB_PWD_MAX_FAILURE,
+					&policy->max_failure)
+		&& get_uint32_t_from_ldap_msg(ipasam_state, policy_entry,
+					LDAP_ATTRIBUTE_KRB_PWD_FAILURE_COUNT_INTERVAL,
+					&policy->failcnt_interval)
+		&& get_uint32_t_from_ldap_msg(ipasam_state, policy_entry,
+					LDAP_ATTRIBUTE_KRB_PWD_LOCKOUT_DURATION,
+					&policy->lockout_duration);
+	if (!ok) {
+		if (stale == NULL) {
+			DEBUG(1, ("Failed to read the password policy [%s].\n",
+				 policy->dn));
+			talloc_free(policy);
+			policy = NULL;
+			goto done;
+		}
+		/* The entry is there but no longer parses as a policy;
+		 * keep the last known rules rather than dropping the
+		 * account lockout for it. */
+		DEBUG(2, ("Failed to parse the password policy [%s], "
+			 "using the one from %lld seconds ago.\n",
+			 policy->dn,
+			 (long long)(time(NULL) - stale->cached_at)));
+		talloc_free(policy);
+		policy = stale;
+		goto done;
+	}
+
+	/* Keep the policy, logons of the accounts using it are frequent. */
+	if (stale != NULL) {
+		/* Replace the expired copy in place, c is its index.  Only
+		 * this and the eviction below may free the slot: the append
+		 * path leaves the new slot uninitialized, and freeing that
+		 * pointer corrupts the talloc pool. */
+		talloc_free(ipasam_state->pwd_policies[c]);
+	} else if (ipasam_state->num_pwd_policies < IPA_MAX_PWD_POLICIES) {
+		policies = talloc_realloc(ipasam_state, ipasam_state->pwd_policies,
+					  struct ipasam_pwd_policy *,
+					  ipasam_state->num_pwd_policies + 1);
+		if (policies == NULL) {
+			goto done;
+		}
+		ipasam_state->pwd_policies = policies;
+		c = ipasam_state->num_pwd_policies;
+		ipasam_state->num_pwd_policies += 1;
+	} else {
+		c = ipasam_state->num_pwd_policies - 1;
+		talloc_free(ipasam_state->pwd_policies[c]);
+	}
+	ipasam_state->pwd_policies[c] = talloc_steal(ipasam_state, policy);
+
+done:
+	TALLOC_FREE(policy_dn);
+	ldap_msgfree(result);
+
+	return policy;
+}
+
+static void ipasam_read_failed_logins(struct ipasam_private *ipasam_state,
+				      TALLOC_CTX *mem_ctx, LDAPMessage *entry,
+				      uint32_t *_count, time_t *_last_failed)
+{
+	char *value;
+
+	if (!get_uint32_t_from_ldap_msg(ipasam_state, entry,
+					LDAP_ATTRIBUTE_KRB_LOGIN_FAILED_COUNT,
+					_count)) {
+		DEBUG(1, ("Failed to read [%s].\n",
+			 LDAP_ATTRIBUTE_KRB_LOGIN_FAILED_COUNT));
+		*_count = 0;
+	}
+
+	*_last_failed = 0;
+	value = get_single_attribute(mem_ctx, priv2ld(ipasam_state), entry,
+				    LDAP_ATTRIBUTE_KRB_LAST_FAILED_AUTH);
+	if (value != NULL) {
+		if (!ipasam_generalized_time_to_time(value, _last_failed)) {
+			DEBUG(1, ("Failed to parse [%s].\n",
+				  LDAP_ATTRIBUTE_KRB_LAST_FAILED_AUTH));
+		}
+		talloc_free(value);
+	}
+}
+
+/* Failed logons of an account which are still counted towards a lockout. */
+static uint32_t ipasam_count_active_failures(struct ipasam_pwd_policy *policy,
+					     uint32_t count, time_t last_failed,
+					     time_t time_now)
+{
+	if (count == 0) {
+		return 0;
+	}
+
+	if (policy->failcnt_interval != 0
+	    && time_now > last_failed + policy->failcnt_interval) {
+		return 0;
+	}
+
+	if (count >= policy->max_failure
+	    && policy->lockout_duration != 0
+	    && time_now > last_failed + policy->lockout_duration) {
+		/* The lockout duration has passed. */
+		return 0;
+	}
+
+	return count;
+}
+
+static void ipasam_set_lockout_state(struct ipasam_private *ipasam_state,
+				     struct samu *sampass, LDAPMessage *entry,
+				     TALLOC_CTX *mem_ctx, uint32_t *acct_flags)
+{
+	struct ipasam_pwd_policy *policy;
+	uint32_t count = 0;
+	time_t last_failed = 0;
+	time_t time_now = time(NULL);
+
+	policy = ipasam_get_pwd_policy(ipasam_state, entry);
+	if (policy == NULL || policy->max_failure == 0) {
+		/* No account lockout for this user. */
+		return;
+	}
+
+	ipasam_read_failed_logins(ipasam_state, mem_ctx, entry,
+				  &count, &last_failed);
+
+	count = ipasam_count_active_failures(policy, count, last_failed,
+					    time_now);
+
+	if (count >= policy->max_failure) {
+		DEBUG(2, ("Account [%s] is locked out because of too many "
+			 "failed logons.\n", pdb_get_username(sampass)));
+		*acct_flags |= ACB_AUTOLOCK;
+	}
+
+	if (count > 0) {
+		pdb_set_bad_password_count(sampass, (uint16_t) count, PDB_SET);
+	}
+	if (last_failed != 0) {
+		pdb_set_bad_password_time(sampass, last_failed, PDB_SET);
+	}
+}
+
+static NTSTATUS ipasam_update_login_attempts(struct pdb_methods *methods,
+					     struct samu *sam_acct, bool success)
+{
+	struct ipasam_private *ipasam_state =
+			talloc_get_type_abort(methods->private_data,
+					      struct ipasam_private);
+	const char *username;
+	LDAPMessage *result = NULL;
+	LDAPMessage *entry = NULL;
+	LDAPMod **mods = NULL;
+	TALLOC_CTX *tmp_ctx;
+	char *filter = NULL;
+	char *escaped_user = NULL;
+	char *dn = NULL;
+	char count_str[16];
+	char time_str[IPA_GENERALIZED_TIME_SIZE];
+	struct ipasam_pwd_policy *policy = NULL;
+	uint32_t count = 0;
+	time_t last_failed = 0;
+	time_t time_now;
+	int ret;
+
+	/* Only user accounts are subject to the account lockout. */
+	if (!(pdb_get_acct_ctrl(sam_acct) & ACB_NORMAL)) {
+		return NT_STATUS_OK;
+	}
+
+	username = pdb_get_username(sam_acct);
+
+	tmp_ctx = talloc_new(NULL);
+	if (tmp_ctx == NULL) {
+		return NT_STATUS_NO_MEMORY;
+	}
+
+	escaped_user = escape_ldap_string(tmp_ctx, username);
+	if (escaped_user == NULL) {
+		goto done;
+	}
+
+	filter = talloc_asprintf(tmp_ctx, "(&(%s=%s)(%s=%s))",
+				 LDAP_ATTRIBUTE_OBJECTCLASS,
+				 LDAP_OBJ_SAMBASAMACCOUNT,
+				 LDAP_ATTRIBUTE_UID, escaped_user);
+	if (filter == NULL) {
+		goto done;
+	}
+
+	ret = smbldap_search(ipasam_state->ldap_state, ipasam_state->base_dn,
+			    LDAP_SCOPE_SUBTREE, filter, NULL, 0, &result);
+	if (ret != LDAP_SUCCESS) {
+		DEBUG(1, ("Failed to look up the account of [%s]: %s\n",
+			 username, ldap_err2string(ret)));
+		goto done;
+	}
+
+	entry = ldap_first_entry(priv2ld(ipasam_state), result);
+	if (entry == NULL) {
+		DEBUG(1, ("No entry found for the account of [%s].\n",
+			 username));
+		goto done;
+	}
+
+	dn = smbldap_talloc_dn(tmp_ctx, priv2ld(ipasam_state), entry);
+	if (dn == NULL) {
+		goto done;
+	}
+
+	policy = ipasam_get_pwd_policy(ipasam_state, entry);
+	if (policy == NULL || policy->max_failure == 0) {
+		/* No account lockout for this user. */
+		goto done;
+	}
+
+	ipasam_read_failed_logins(ipasam_state, tmp_ctx, entry,
+				  &count, &last_failed);
+	time_now = time(NULL);
+
+	if (success) {
+		if (count == 0) {
+			/* Nothing to reset. */
+			goto done;
+		}
+		count = 0;
+		smbldap_set_mod(&mods, LDAP_MOD_REPLACE,
+				LDAP_ATTRIBUTE_KRB_LOGIN_FAILED_COUNT, "0");
+	} else {
+		count = ipasam_count_active_failures(policy, count,
+						    last_failed, time_now);
+		if (count >= policy->max_failure) {
+			/* The account is already locked out. */
+			goto done;
+		}
+		count += 1;
+		snprintf(count_str, sizeof(count_str), "%u", count);
+		smbldap_set_mod(&mods, LDAP_MOD_REPLACE,
+				LDAP_ATTRIBUTE_KRB_LOGIN_FAILED_COUNT,
+				count_str);
+		ipasam_time_to_generalized_time(time_str, sizeof(time_str),
+					       time_now);
+		smbldap_set_mod(&mods, LDAP_MOD_REPLACE,
+				LDAP_ATTRIBUTE_KRB_LAST_FAILED_AUTH, time_str);
+		last_failed = time_now;
+	}
+
+	smbldap_talloc_autofree_ldapmod(tmp_ctx, mods);
+
+	ret = smbldap_modify(ipasam_state->ldap_state, dn, mods);
+	if (ret != LDAP_SUCCESS) {
+		DEBUG(1, ("ipasam: failed to update the failed logon counter "
+			 "of [%s]: %s\n", dn, ldap_err2string(ret)));
+		goto done;
+	}
+
+	/* Keep the account in memory in sync with the stored values. */
+	pdb_set_bad_password_count(sam_acct, (uint16_t) count, PDB_SET);
+	pdb_set_bad_password_time(sam_acct, last_failed, PDB_SET);
+
+done:
+	ldap_msgfree(result);
+	talloc_free(tmp_ctx);
+
+	return NT_STATUS_OK;
+}
+
 static bool init_sam_from_ldap(struct ipasam_private *ipasam_state,
 				struct samu * sampass,
 				LDAPMessage * entry)
@@ -3730,6 +4171,15 @@ static bool init_sam_from_ldap(struct ipasam_private *ipasam_state,
 	/* set correct account type */
 	acct_flags = trusted_domain ? ACB_DOMTRUST :
 				 (machine_account ? ACB_WSTRUST : ACB_NORMAL);
+
+	if (!trusted_domain && !machine_account) {
+		/* Samba verifies the NTLM logon against the NT hash, so the
+		 * account lockout has to be taken from the attributes which
+		 * keep its state. */
+		ipasam_set_lockout_state(ipasam_state, sampass, entry, tmp_ctx,
+					 &acct_flags);
+	}
+
 	pdb_set_acct_ctrl(sampass, acct_flags, PDB_SET);
 
 	if (trusted_domain) {
@@ -5305,6 +5755,7 @@ static NTSTATUS pdb_init_ipasam(struct pdb_methods **pdb_method,
 
 	(*pdb_method)->getsampwnam = ipasam_getsampwnam;
 	(*pdb_method)->getsampwsid = ipasam_getsampwsid;
+	(*pdb_method)->update_login_attempts = ipasam_update_login_attempts;
 	(*pdb_method)->getgrnam = ipasam_getgrnam;
 	(*pdb_method)->search_users = ipasam_search_users;
 	(*pdb_method)->search_groups = ipasam_search_groups;
