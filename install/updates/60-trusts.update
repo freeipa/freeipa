@@ -46,6 +46,20 @@ remove:aci: (targetattr = "ipaNTHash")(version 3.0; acl "Samba system principals
 add:aci: (target = "ldap:///cn=accounts,$SUFFIX")(targetattr = "ipaNTHash")(version 3.0; acl "Samba system principals can read and write NT passwords"; allow (read,write) groupdn="ldap:///cn=adtrust agents,cn=sysaccounts,cn=etc,$SUFFIX";)
 remove:aci: (targetattr = "ipaNTHash")(version 3.0; acl "Samba system principals can read NT passwords"; allow (read) groupdn="ldap:///cn=adtrust agents,cn=sysaccounts,cn=etc,$SUFFIX";)
 
+# Account lockout on the SMB side. Samba verifies an NTLM logon against
+# ipaNTHash, so neither the KDC nor the 389-ds bind callbacks get a chance to
+# count the failed attempt. The ipasam passdb backend maintains the lockout
+# attributes itself (see daemons/ipa-sam): it writes the counters of user
+# accounts and reads the realm password policy which gives the limits.
+dn: cn=users,cn=accounts,$SUFFIX
+add:aci: (target = "ldap:///cn=users,cn=accounts,$SUFFIX")(targetattr = "krbLoginFailedCount || krbLastFailedAuth")(version 3.0; acl "Samba system principals can maintain the account lockout counters"; allow (read,write) groupdn="ldap:///cn=adtrust agents,cn=sysaccounts,cn=etc,$SUFFIX";)
+add:aci: (target = "ldap:///cn=users,cn=accounts,$SUFFIX")(targetattr = "krbPwdPolicyReference")(version 3.0; acl "Samba system principals can read the assigned password policy"; allow (read) groupdn="ldap:///cn=adtrust agents,cn=sysaccounts,cn=etc,$SUFFIX";)
+
+# The referenced policy is either cn=global_policy or the policy of a group,
+# both live below the realm container.
+dn: cn=$REALM,cn=kerberos,$SUFFIX
+add:aci: (targetattr = "objectclass || krbPwdMaxFailure || krbPwdFailureCountInterval || krbPwdLockoutDuration")(version 3.0; acl "Samba system principals can read the password policies of the realm"; allow (compare,read,search) groupdn="ldap:///cn=adtrust agents,cn=sysaccounts,cn=etc,$SUFFIX";)
+
 # Allow Samba to read POSIX information with an explicit ACI
 dn: cn=accounts,$SUFFIX
 add:aci: (targetattr = "cn || createtimestamp || description || displayname || entryusn || gecos || gidnumber || givenname || homedirectory || ipantsecurityidentifier || loginshell || modifytimestamp || objectclass || uid || uidnumber")(targetfilter = "(objectclass=posixaccount)")(version 3.0;acl "Allow reading POSIX information about users and group objects";allow (compare,read,search) groupdn = "ldap:///cn=adtrust agents,cn=sysaccounts,cn=etc,$SUFFIX";)
