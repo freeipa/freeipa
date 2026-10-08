@@ -54,6 +54,14 @@
 #define KRBPRINC_MATCH_NAME "krbPrincipalMatch"
 #define IA5STRING_SYNTAX_OID "1.3.6.1.4.1.1466.115.121.1.26"
 
+/*
+ * Attribute used only as a handle to look up the IA5String syntax
+ * normalizer through slapi_attr_value_normalize_ext(); every attribute
+ * krbPrincipalMatch is configured on (krbPrincipalName,
+ * ipaKrbPrincipalAlias, krbCanonicalName) shares that syntax.
+ */
+#define KRBPRINC_SYNTAX_ATTR "krbPrincipalName"
+
 static Slapi_PluginDesc plugin_desc = {
     IPA_PLUGIN_NAME,
     "Red Hat, Inc.",
@@ -76,6 +84,18 @@ static char *default_realm;
  * Parses the input through krb5_parse_name (which appends the default realm
  * if none is present), then unparses back to a string to get the fully
  * qualified form. The result is lowercased for case-insensitive comparison.
+ *
+ * krb5_parse_name()/krb5_unparse_name() round-trip whitespace, but every
+ * consumer of the names guarded by this matching rule treats it the way
+ * RFC 4517 defines it for the IA5String syntax: leading and trailing spaces
+ * are insignificant and internal runs of spaces count as a single space.
+ * The whitespace handling is therefore delegated to the server's own syntax
+ * normalization (slapi_attr_value_normalize_ext) so that krbPrincipalMatch
+ * agrees with caseExactIA5Match/caseIgnoreIA5Match used by the KDC
+ * principal lookup, the attributes' native equality matching and the
+ * SASL-to-DN identity mapping. Without this, a name like 'admin@REALM '
+ * passes the uniqueness check while every consumer resolves it to
+ * 'admin@REALM' (incomplete fix of CVE-2025-4404 / CVE-2025-7493).
  *
  * Returns a slapi_ch_malloc'd string on success, NULL on failure.
  */
@@ -117,6 +137,23 @@ normalize_krbprinc(const char *raw, size_t len, int fold_case)
     if (!normalized) {
         LOG_OOM();
         return NULL;
+    }
+
+    /*
+     * RFC 4517 insignificant-space normalization, delegated to the server:
+     * filter_type 0 selects the attribute syntax's default normalizer and
+     * trim_spaces 1 strips leading/trailing spaces; internal runs of spaces
+     * are always collapsed to a single space. This is byte-for-byte the
+     * whitespace handling the native IA5 matching rules apply.
+     */
+    {
+        char *ws_alt = NULL;
+        slapi_attr_value_normalize_ext(NULL, NULL, KRBPRINC_SYNTAX_ATTR,
+                                       normalized, 1, &ws_alt, 0);
+        if (ws_alt) {
+            slapi_ch_free_string(&normalized);
+            normalized = ws_alt;
+        }
     }
 
     if (fold_case) {
@@ -294,6 +331,10 @@ krbprinc_mr_compare(struct berval *v1, struct berval *v2)
  * If the input can be parsed as a Kerberos principal, returns the
  * normalized (realm-qualified) form in *alt. Otherwise
  * leaves *alt as NULL and the server falls back to the original value.
+ *
+ * The trim_spaces request is always satisfied: normalize_krbprinc()
+ * applies the server's insignificant-whitespace normalization for the
+ * IA5String syntax, which trims leading and trailing spaces.
  */
 static void
 krbprinc_mr_normalize(Slapi_PBlock *pb __attribute__((unused)),
