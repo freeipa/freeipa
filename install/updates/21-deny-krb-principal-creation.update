@@ -1,0 +1,113 @@
+# A Kerberos principal is active wherever it is created.
+#
+# ipa-kdb resolves a principal with a subtree search rooted at the realm
+# suffix and filters only on the Kerberos object classes - see
+# PRINC_SEARCH_FILTER_EXTRA and ipadb_fetch_principals() in
+# daemons/ipa-kdb/ipa_kdb_principals.c - and the principal name uniqueness
+# plugin is configured across the whole suffix
+# (install/share/unique-attributes.ldif, uniqueness-across-all-subtrees: on).
+# A principal added in an unusual container is therefore not shadowed by the
+# container: it is the principal.  Nothing in FreeIPA marks an ordinary
+# service principal as unsuitable for delegation either.  ipa-kdb answers the
+# KDC's delegation questions for general constrained delegation and for
+# resource-based constrained delegation only (daemons/ipa-kdb/
+# ipa_kdb_delegation.c), so a service principal a user authenticates to can
+# be handed that user's forwardable ticket-granting ticket and keep it:
+# ticket harvesting.  Creating a service principal is thus a delegation
+# decision, and before this file FreeIPA let any identity with an 'add' right
+# make it.
+#
+# FreeIPA grants 'add' inside the suffix to non-administrative subjects: the
+# managedBy group of a DNS zone (install/share/dns.ldif), IPA server hosts
+# for their own Custodia and Dogtag secrets (install/updates/20-aci.update),
+# and hosts for their own services (same file).  Two 389-ds behaviours decide
+# how such a grant can be narrowed:
+#
+#   * targetattr is not evaluated for the ADD right at all
+#     (ACL_RIGHTS_TARGETATTR_NOT_NEEDED, ldap/servers/plugins/acl/acl.c), so
+#     an 'add' grant cannot be narrowed by listing attributes.
+#   * under the suffix an ADD is evaluated against the entry being added
+#     (back-ldbm/ldbm_add.c hands SLAPI_ADD_ENTRY to the ACL plugin), so a
+#     filter on the new entry can say "not an entry of this shape".
+#
+# targetfilter is therefore the operative clause here: it is evaluated
+# against the entry being added, both for its object classes and - because
+# krbTicketFlags is defined with integerMatch - for the value an attribute is
+# allowed to carry.  A deny outranks every allow, and Directory Manager and
+# internal operations skip ACL evaluation entirely (acl_skip_access_check in
+# acl.c), so ipa-server-install, ipa-server-upgrade and ipa-ldap-updater are
+# not affected.
+#
+# The object classes below are the ones ipa-kdb accepts when it looks a
+# principal up: PRINC_SEARCH_FILTER_EXTRA in daemons/ipa-kdb/
+# ipa_kdb_principals.c matches krbPrincipal or krbPrincipalAux, and the
+# referral and TGS filters add ipaKrbPrincipal.  An entry carrying one of them
+# is a principal as far as the KDC is concerned, in any container.
+#
+# The containers that legitimately hold Kerberos principals are left alone:
+# cn=users, cn=computers and cn=services under cn=accounts, cn=<realm>,
+# cn=kerberos, and the trusted-domain containers under cn=trusts.  Staged
+# users are left alone as well: ipa stage-user-add deliberately gives a staged
+# user its krbPrincipalName (ipaserver/plugins/stageuser.py) and the
+# uniqueness plugin excludes that container.
+#
+# The container rules below use addifexist:, not add:.  An update file that
+# names a container which does not exist yet makes ldapupdate try to create it
+# from the update alone, and an entry with nothing but an aci fails schema
+# checking ("Add failure missing required attribute objectclass").  cn=dns is
+# created after the updates run (ipaserver/install/bindinstance.py applies
+# install/share/dns.ldif, which carries the same rule for fresh installs), and
+# cn=ca_renewal exists only where a CA was installed.  addifexist: applies the
+# rule to an existing container and skips it otherwise, which is what
+# install/updates/40-dns.update does for the same container.
+
+# DNS zones.  "Add DNS entries in a zone" is scoped by DN pattern only, so
+# the managedBy group of a zone - which includes host and user groups - could
+# register a service principal inside the zone container, where it would be as
+# usable by the KDC as a service under cn=services.
+dn: cn=dns,$SUFFIX
+addifexist:aci: (targetfilter = "(|(objectClass=krbPrincipal)(objectClass=krbPrincipalAux)(objectClass=ipaKrbPrincipal))")(version 3.0; acl "Deny Kerberos principals in DNS containers"; deny absolute (add) userdn = "ldap:///all";)
+
+# Custodia.  "IPA server hosts can create own Custodia secrets" and "IPA
+# server hosts can create Dogtag Custodia secrets for same host" carry no
+# targetfilter at all: the DN pattern is their only scope, so a server host
+# could plant a principal next to its secrets.
+dn: cn=custodia,cn=ipa,cn=etc,$SUFFIX
+addifexist:aci: (targetfilter = "(|(objectClass=krbPrincipal)(objectClass=krbPrincipalAux)(objectClass=ipaKrbPrincipal))")(version 3.0; acl "Deny Kerberos principals in Custodia containers"; deny absolute (add) userdn = "ldap:///all";)
+
+# CA renewal.  "Add CA Certificates for renewals" is granted to the
+# cn=ipaservers host group, so an IPA server host can add entries under
+# cn=ca_renewal,cn=ipa,cn=etc; that container holds renewal requests, not
+# principals.
+dn: cn=ca_renewal,cn=ipa,cn=etc,$SUFFIX
+addifexist:aci: (targetfilter = "(|(objectClass=krbPrincipal)(objectClass=krbPrincipalAux)(objectClass=ipaKrbPrincipal))")(version 3.0; acl "Deny Kerberos principals in the CA renewal container"; deny absolute (add) userdn = "ldap:///all";)
+
+# No principal is created with a delegation flag, by anyone.  The two flags
+# that raise a principal's delegation privileges are KRB5_KDB_OK_AS_DELEGATE
+# (0x100000) and KRB5_KDB_OK_TO_AUTH_AS_DELEGATE (0x200000); every value at
+# or above 0x100000 carries one of them.  krbTicketFlags is written only when
+# one of the matching options is given to ipa service-add or ipa host-add
+# (update_krbticketflags() in ipaserver/plugins/service.py), and an 'add'
+# right is not attribute-scoped, so without this rule the right to create a
+# service would also be the right to make it trusted for delegation in the
+# same operation.  A delegation flag then has to be granted by a modification
+# of an entry that already exists, which needs the write right on it:
+# creating a principal and trusting it for delegation become two decisions,
+# and only the second one needs a privilege beyond 'add'.  ipa service-add
+# --ok-as-delegate and ipa host-add --ok-as-delegate are refused for every
+# identity that is subject to access control, and reach the same result
+# through service-mod and host-mod.  A deployment that wants the older
+# behaviour can remove this rule, which is why the policy is written here
+# rather than in the plugins.
+#
+# The rule is written on the suffix so that it covers every container a
+# principal can be created in, including the ones the object class rules above
+# leave alone.  Directory Manager and internal operations skip ACL evaluation,
+# so ipa-server-install, ipa-server-upgrade and the adtrust updater plugin
+# that writes krbTicketFlags (ipaserver/install/plugins/adtrust.py) are
+# unaffected.  ipa-kdb is unaffected too: its kdb vtables do not register
+# create_principal (ipa_kdb.c), and KMASK_PRINCIPAL - the only branch of
+# ipadb_put_principal() that would add an entry - is never set anywhere in the
+# module, so the KDC only ever modifies principals.
+dn: $SUFFIX
+add:aci: (targetfilter = "(krbTicketFlags>=1048576)")(version 3.0; acl "Kerberos principals may not be created with delegation flags"; deny absolute (add) userdn = "ldap:///all";)
