@@ -160,11 +160,21 @@ thus implementation is slightly different.
 ### Unconstrained delegation
 
 IPA API provides a way to record unconstrained delegation permission in both
-host and service command families. The following commands have option
-`--ok-as-delegate=BOOL`:
+host and service command families. The option `--ok-as-delegate=BOOL` is
+available in `ipa host-mod` and `ipa service-mod`.
 
-- `ipa host-add` and `ipa service-add`
-- `ipa host-mod` and `ipa service-mod`
+It is not available in `ipa host-add` and `ipa service-add`: a principal is
+never created with the `ok-as-delegate` flag. A principal that carries the flag
+and no constrained delegation rules can be handed a user's forwardable ticket
+granting ticket and keep it, so an identity that is allowed to create a
+principal would also be allowed to make it trusted for delegation - and FreeIPA
+does grant 'add' rights to non-administrative identities, such as the
+`managedBy` group of a DNS zone or a host registering its own service. Denying
+the flag at creation makes the delegation decision a modification of an entry
+that already exists, which needs the write right on it. The rule is an ACI
+(`install/updates/21-deny-krb-principal-creation.update`) rather than a check
+in the plugins, so a deployment that wants the previous behaviour can remove
+it.
 
 ### S4U2Self design
 
@@ -175,11 +185,12 @@ be able to impersonate user and requires an explicit administrative permission.
 
 
 IPA API provides a way to record this permission in both host and service
-command families. The following commands have option
-`--ok-to-auth-as-delegate=BOOL`:
+command families. The option `--ok-to-auth-as-delegate=BOOL` is available in
+`ipa host-mod` and `ipa service-mod`.
 
-- `ipa host-add` and `ipa service-add`
-- `ipa host-mod` and `ipa service-mod`
+It is not available in `ipa host-add` and `ipa service-add`, for the same
+reason as `--ok-as-delegate`: the two flags are bits of the same
+`krbTicketFlags` value, and no principal is created carrying either of them.
 
 This flag is equivalent to MS-SFU's `TrustedToAuthenticationForDelegation`
 boolean setting.
