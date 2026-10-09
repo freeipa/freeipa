@@ -25,6 +25,10 @@ class TestKerberosFlags(IntegrationTest):
     """
     Test Kerberos Flags
     http://www.freeipa.org/page/V3/Kerberos_Flags#Test_Plan
+
+    A principal is never created with a delegation flag; that is denied by
+    install/updates/21-deny-krb-principal-creation.update.  The flags are
+    exercised on modification, and the add paths are exercised to refuse them.
     """
     topology = 'line'
     num_clients = 1
@@ -34,7 +38,11 @@ class TestKerberosFlags(IntegrationTest):
         host_service = 'host/%s' % host
         host_keytab = '/tmp/host.keytab'
 
-        for trusted in (True, False, None):
+        self.add_object('host', host, trusted=True, force=True,
+                        expect_fail=True)
+        self.check_object_absent('host', host)
+
+        for trusted in (False, None):
             self.add_object('host', host, trusted=trusted, force=True)
             self.check_flag_cli('host', host, trusted=trusted)
             self.rekinit()
@@ -69,7 +77,11 @@ class TestKerberosFlags(IntegrationTest):
         ftp_service = 'ftp/%s' % self.master.hostname
         ftp_keytab = '/tmp/ftp.keytab'
 
-        for trusted in (True, False, None):
+        self.add_object('service', ftp_service, trusted=True,
+                        expect_fail=True)
+        self.check_object_absent('service', ftp_service)
+
+        for trusted in (False, None):
             self.add_object('service', ftp_service, trusted=trusted)
             self.check_flag_cli('service', ftp_service, trusted=trusted)
             self.rekinit()
@@ -107,7 +119,8 @@ class TestKerberosFlags(IntegrationTest):
             self.mod_object_cli('service', http_service, trusted=v,
                                 expect_fail=True)
 
-    def add_object(self, object_type, object_id, trusted=None, force=False):
+    def add_object(self, object_type, object_id, trusted=None, force=False,
+                   expect_fail=False):
         args = ['ipa', '%s-add' % object_type, object_id]
 
         if trusted is True:
@@ -118,7 +131,18 @@ class TestKerberosFlags(IntegrationTest):
         if force:
             args.append('--force')
 
-        self.master.run_command(args)
+        result = self.master.run_command(args, raiseonerr=not expect_fail)
+
+        if expect_fail:
+            assert result.returncode == 1
+            assert 'Insufficient access' in result.stderr_text
+
+    def check_object_absent(self, object_type, object_id):
+        """The ADD was refused outright, not applied without the flag."""
+        result = self.master.run_command(
+            ['ipa', '%s-show' % object_type, object_id], raiseonerr=False)
+        assert result.returncode == 2
+        assert 'not found' in result.stderr_text
 
     def del_object(self, object_type, object_id):
         self.master.run_command(['ipa', '%s-del' % object_type, object_id])
