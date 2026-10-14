@@ -681,3 +681,131 @@ class TestSMB(IntegrationTest):
 
     def test_cleanup(self):
         tasks.unconfigure_windows_dns_for_trust(self.ad, self.master)
+
+
+class TestSMBNTHash(IntegrationTest):
+    topology = 'star'
+    num_clients = 1
+    num_ad_domains = 1
+
+    ipa_user1 = 'withnthash'
+    ipa_user_password = 'SecretUser1'
+    # The hash can be generated using the following code:
+    # import hashlib
+    # print(hashlib.new('md4', 'UserSecret1'.encode('utf-16le')).hexdigest())
+    # but needs an OS that supports md4
+    ipa_user_nthash = '3456b05c902b23b434b45acb4d6b606d'
+    ipa_user2 = 'withoutnthash'
+    zeroed_nt_hash = "00000000000000000000000000000000"
+
+    @classmethod
+    def install(cls, mh):
+        if cls.domain_level is not None:
+            domain_level = cls.domain_level
+        else:
+            domain_level = cls.master.config.domain_level
+        # The "client" machine is not enrolled as IdM client
+        tasks.install_topo(cls.topology,
+                           cls.master, cls.replicas,
+                           [], domain_level)
+
+        cls.ad = cls.ads[0]
+        cls.smbclient = cls.clients[0]
+
+        tasks.install_adtrust(cls.master)
+        tasks.configure_dns_for_trust(cls.master, cls.ad)
+        tasks.configure_windows_dns_for_trust(cls.ad, cls.master)
+        tasks.establish_trust_with_ad(cls.master, cls.ad.domain.name,
+                                      extra_args=['--two-way=true'])
+
+        tasks.create_active_user(cls.master, cls.ipa_user1,
+                                 password=cls.ipa_user_password)
+        # Now change the config so that NT Hash is not generated
+        tasks.kinit_admin(cls.master)
+        cls.master.run_command(
+            ["ipa", "config-mod", "--delattr", "ipaconfigstring=AllowNThash"])
+        tasks.create_active_user(cls.master, cls.ipa_user2,
+                                 password=cls.ipa_user_password)
+
+    def test_rpcclient_with_kerberos(self):
+        """ Test rpcclient authentication with kerberos """
+        # User1 can authenticate with krb
+        self.master.run_command(
+            [
+                "rpcclient", f'//{self.master.hostname}',
+                "-U", self.ipa_user1, "-c", "enumtrust",
+                "--use-kerberos=required"
+            ],
+            stdin_text=self.ipa_user_password)
+
+        # User2 can authenticate with krb
+        self.master.run_command(
+            [
+                "rpcclient", f'//{self.master.hostname}',
+                "-U", self.ipa_user2, "-c", "enumtrust",
+                "--use-kerberos=required"
+            ],
+            stdin_text=self.ipa_user_password)
+
+    def test_rpcclient_with_nthash(self):
+        """ Test rpcclient authentication with nthash """
+        # User1 can authenticate with password
+        self.smbclient.run_command(
+            [
+                "rpcclient", f'//{self.master.hostname}',
+                "-U", self.ipa_user1, "-c", "enumtrust",
+                "--password", self.ipa_user_password
+            ]
+        )
+
+        # User1 has a valid ipanthash
+        self.smbclient.run_command(
+            [
+                "rpcclient", f'//{self.master.hostname}',
+                "-U", self.ipa_user1, "--pw-nt-hash", "-c", "enumtrust",
+                "--password", self.ipa_user_nthash
+            ]
+        )
+
+        # User1 can't authenticate with zeroed ipanthash
+        result = self.smbclient.run_command(
+            [
+                "rpcclient", f'//{self.master.hostname}',
+                "-U", self.ipa_user1, "--pw-nt-hash", "-c", "enumtrust",
+                "--password", self.zeroed_nt_hash
+            ],
+            raiseonerr=False)
+        assert result.returncode == 1
+        assert "Error was NT_STATUS_LOGON_FAILURE" in result.stderr_text
+
+        # User2 supplies his zeroed ipanthash, should fail
+        result = self.smbclient.run_command(
+            [
+                "rpcclient", f'//{self.master.hostname}',
+                "-U", self.ipa_user2, "--pw-nt-hash", "-c", "enumtrust",
+                "--password", self.zeroed_nt_hash
+            ],
+            raiseonerr=False)
+        assert result.returncode == 1
+        assert "Error was NT_STATUS_LOGON_FAILURE" in result.stderr_text
+
+        # User2 has a zeroed ipanthash, his real password won't work
+        result = self.smbclient.run_command(
+            [
+                "rpcclient", f'//{self.master.hostname}',
+                "-U", self.ipa_user2, "-c", "enumtrust",
+                "--password", self.ipa_user_password
+            ],
+            raiseonerr=False)
+        assert result.returncode == 1
+        assert "Error was NT_STATUS_LOGON_FAILURE" in result.stderr_text
+
+        result = self.smbclient.run_command(
+            [
+                "rpcclient", f'//{self.master.hostname}',
+                "-U", self.ipa_user2, "--pw-nt-hash", "-c", "enumtrust",
+                "--password", self.ipa_user_nthash
+            ],
+            raiseonerr=False)
+        assert result.returncode == 1
+        assert "Error was NT_STATUS_LOGON_FAILURE" in result.stderr_text
