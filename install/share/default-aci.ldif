@@ -133,7 +133,7 @@ aci: (targetattr = "member")(targetfilter = "(objectclass=ipaHostGroup)")(versio
 dn: cn=accounts,$SUFFIX
 changetype: modify
 add: aci
-aci: (targetattr="userPassword || krbPrincipalKey")(version 3.0; acl "Search existence of password and kerberos keys"; allow(search) userdn = "ldap:///all";)
+aci: (targetattr="userPassword || krbPrincipalKey")(version 3.0; acl "Presence check for password and kerberos keys"; allow(compare) userdn = "ldap:///all";)
 
 # Let users manage their own tokens
 dn: $SUFFIX

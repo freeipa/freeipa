@@ -862,6 +862,30 @@ class LDAPClient:
         modlist = [(a, b, self.encode(c)) for a, b, c in modlist]
         return self.conn.modify_s(dn, modlist)
 
+    def compare(self, dn, attr, value):
+        """Compare one value against an attribute of an entry.
+
+        Returns True when the value matches, False when the attribute is
+        present but does not match, and None when the entry has no such
+        attribute.  389-ds answers a COMPARE of a missing attribute with
+        noSuchAttribute, which is the only way to detect the presence of an
+        attribute an ACI protects with compare but not with read or search:
+        a search filter term on an attribute that may not be searched makes
+        the entry simply drop out of the result, and absence and unreadable
+        cannot be told apart.
+
+        The result codes are deliberately not run through error_handler():
+        it maps noSuchAttribute to MidairCollision, which is about writes.
+        """
+        if isinstance(dn, DN):
+            dn = str(dn)
+        try:
+            return self.conn.compare_s(dn, attr, self.encode(value))
+        except ldap.NO_SUCH_ATTRIBUTE:
+            return None
+        except ldap.NO_SUCH_OBJECT:
+            raise errors.NotFound(reason='no such entry')
+
     @property
     def conn(self):
         return self._conn

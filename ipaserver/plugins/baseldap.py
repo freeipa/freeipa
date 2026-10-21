@@ -638,6 +638,10 @@ class LDAPObject(Object):
     password_attributes = []
     # Can bind as this entry (has userPassword or krbPrincipalKey)
     bindable = False
+    # Value compared against the password attributes when only their presence
+    # is of interest.  It cannot match a stored password or key, and the
+    # answer that matters is the one before it: noSuchAttribute.
+    password_probe_value = b'freeipa-password-presence-probe'
     relationships = {
         # attribute: (label, inclusive param prefix, exclusive param prefix)
         'member': ('Member', '', 'no_'),
@@ -831,22 +835,24 @@ class LDAPObject(Object):
 
     def get_password_attributes(self, ldap, dn, entry_attrs):
         """
-        Search on the entry to determine if it has a password or
+        Compare against the entry to determine if it has a password or
         keytab set.
 
         A tuple is used to determine which attribute is set
         in entry_attrs. The value is set to True/False whether a
         given password type is set.
+
+        COMPARE is used instead of a search because the password attributes
+        are granted compare only (install/share/default-aci.ldif): 389-ds
+        refuses a filter term on an attribute the requester may not search
+        and leaves the entry out of the result, so a search reports an
+        unreadable attribute as an absent one.  A COMPARE of an attribute the
+        entry does not have is answered with noSuchAttribute, which is
+        absence, while any other answer means the attribute is there.
         """
         for (pwattr, attr) in self.password_attributes:
-            search_filter = '(%s=*)' % pwattr
-            try:
-                ldap.find_entries(
-                    search_filter, [pwattr], dn, ldap.SCOPE_BASE
-                )
-                entry_attrs[attr] = True
-            except errors.NotFound:
-                entry_attrs[attr] = False
+            entry_attrs[attr] = ldap.compare(
+                dn, pwattr, self.password_probe_value) is not None
 
     def handle_not_found(self, *keys):
         """Handle NotFound exception

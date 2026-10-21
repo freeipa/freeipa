@@ -2,10 +2,16 @@
 dn: cn=ng,cn=alt,$SUFFIX
 add:aci: (targetfilter = "(objectClass=mepManagedEntry)")(targetattr = "*")(version 3.0; acl "Managed netgroups cannot be modified"; deny (write) userdn = "ldap:///all";)
 
-# This is used for the host/service one-time passwordn and keytab indirectors.
-# We can do a query on a DN to see if an attribute exists.
+# This is used for the host/service one-time password and keytab indirectors.
+# We can COMPARE against a DN to see if an attribute exists: 389-ds answers a
+# COMPARE of an attribute the entry does not have with noSuchAttribute, so
+# presence is visible without granting read or search on the value.
 dn: cn=accounts,$SUFFIX
-add:aci: (targetattr="userPassword || krbPrincipalKey")(version 3.0; acl "Search existence of password and kerberos keys"; allow(search) userdn = "ldap:///all";)
+add:aci: (targetattr="userPassword || krbPrincipalKey")(version 3.0; acl "Presence check for password and kerberos keys"; allow(compare) userdn = "ldap:///all";)
+
+# Remove old search grant as it allows custom matching rules to trigger an oracle
+dn: cn=accounts,$SUFFIX
+remove:aci:(targetattr="userPassword || krbPrincipalKey")(version 3.0; acl "Search existence of password and kerberos keys"; allow(search) userdn = "ldap:///all";)
 
 # SSH public keys
 dn: $SUFFIX
