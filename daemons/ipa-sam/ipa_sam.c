@@ -108,6 +108,7 @@ bool E_md4hash(const char *passwd, uint8_t p16[16]); /* available in libcliauth-
 #define LDAP_ATTRIBUTE_KRB_PWD_POLICY_REFERENCE "krbPwdPolicyReference"
 #define LDAP_ATTRIBUTE_KRB_PWD_MAX_FAILURE "krbPwdMaxFailure"
 #define LDAP_ATTRIBUTE_KRB_PWD_FAILURE_COUNT_INTERVAL "krbPwdFailureCountInterval"
+#define LDAP_ATTRIBUTE_NS_ACCOUNT_LOCK "nsAccountLock"
 #define LDAP_ATTRIBUTE_KRB_PWD_LOCKOUT_DURATION "krbPwdLockoutDuration"
 
 #define LDAP_OBJ_KRB_PRINCIPAL "krbPrincipal"
@@ -4008,6 +4009,7 @@ static bool init_sam_from_ldap(struct ipasam_private *ipasam_state,
 	char *dir_drive = NULL;
 	char *logon_script = NULL;
 	char *profile_path = NULL;
+	char *ns_account_lock = NULL;
 	char *temp = NULL;
 	bool ret = false;
 	bool retval = false;
@@ -4173,6 +4175,21 @@ static bool init_sam_from_ldap(struct ipasam_private *ipasam_state,
 				 (machine_account ? ACB_WSTRUST : ACB_NORMAL);
 
 	if (!trusted_domain && !machine_account) {
+		/* What FreeIPA reports as a disabled account is stored as
+		 * nsAccountLock: the KDB maps it to
+		 * KRB5_KDB_DISALLOW_ALL_TIX, so no ticket is issued for it.
+		 * The SMB side has to answer in kind, or a disabled account
+		 * keeps authenticating with its NT hash. */
+		ns_account_lock = smbldap_talloc_single_attribute(
+			priv2ld(ipasam_state),
+			entry, LDAP_ATTRIBUTE_NS_ACCOUNT_LOCK, tmp_ctx);
+		if (ns_account_lock != NULL
+		    && strcasecmp(ns_account_lock, "TRUE") == 0) {
+			DEBUG(5, ("Account [%s] is disabled (nsAccountLock).\n",
+				 pdb_get_username(sampass)));
+			acct_flags |= ACB_DISABLED;
+		}
+
 		/* Samba verifies the NTLM logon against the NT hash, so the
 		 * account lockout has to be taken from the attributes which
 		 * keep its state. */
@@ -4339,6 +4356,15 @@ done:
 	return status;
 }
 
+/* Attributes of an account entry the passdb consumes.  All user
+ * attributes are requested, and the operational attributes explicitly:
+ * the directory server does not return operational attributes for a
+ * request of all user attributes alone. */
+static const char *ipasam_user_attrs[] = {
+					"*",
+					LDAP_ATTRIBUTE_NS_ACCOUNT_LOCK,
+					NULL};
+
 /*
  * lookup of an account by SID
  *
@@ -4385,7 +4411,7 @@ static NTSTATUS ipasam_getsampwsid(struct pdb_methods *methods,
 
 	ret = smbldap_search(ipasam_state->ldap_state,
 			     ipasam_state->base_dn,
-			     LDAP_SCOPE_SUBTREE, filter, NULL, 0,
+			     LDAP_SCOPE_SUBTREE, filter, ipasam_user_attrs, 0,
 			     &result);
 	if (ret != LDAP_SUCCESS) {
 		status = NT_STATUS_NO_SUCH_USER;
@@ -4497,7 +4523,7 @@ static NTSTATUS ipasam_getsampwnam(struct pdb_methods *methods,
 
 	ret = smbldap_search(ipasam_state->ldap_state,
 			     ipasam_state->base_dn,
-			     LDAP_SCOPE_SUBTREE,filter, NULL, 0,
+			     LDAP_SCOPE_SUBTREE, filter, ipasam_user_attrs, 0,
 			     &result);
 	if (ret != LDAP_SUCCESS) {
 		status = NT_STATUS_NO_SUCH_USER;
