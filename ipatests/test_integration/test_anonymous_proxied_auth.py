@@ -98,8 +98,9 @@ def _text(value):
 class TestAnonymousProxiedAuth(IntegrationTest):
     """
     Test that an anonymous connection may not act as admin under cn=config,
-    that anonymous reads of the VLV feature entry keep working, and that the
-    delegated permission to add configuration sub-entries still works.
+    that the VLV feature entry is readable for the authenticated users the
+    VLV request control is now limited to, and that the delegated permission
+    to add configuration sub-entries still works.
     """
 
     topology = 'star'
@@ -183,17 +184,17 @@ class TestAnonymousProxiedAuth(IntegrationTest):
             conn.close()
             dm_conn.close()
 
-    def test_anonymous_can_still_read_the_vlv_feature_entry(self):
+    def test_vlv_feature_entry_is_read_by_authenticated_users(self):
         """
-        The Solaris browsing path must survive. 389-ds gates the VLV request
-        control by checking read access to this feature entry
-        (back-ldbm/ldbm_search.c) with a placeholder attribute; it consults the
-        proxy right only when a proxied-authorization control is present.
-        Anonymous read, search and compare therefore have to stay granted -
-        over every attribute the ACI covers, which is everything but 'aci' -
-        and 'proxy' must not come back with them.
+        389-ds gates the VLV request control by checking read access to this
+        feature entry (back-ldbm/ldbm_search.c) with a placeholder attribute;
+        it consults the proxy right only when a proxied-authorization control
+        is present. The VLV control is now limited to authenticated users:
+        an authenticated bind has to keep reading the entry, an anonymous
+        one must not see it at all, and 'proxy' must not come back.
         """
-        conn = self._connection()
+        conn = self._connection(bind_dn=self.admin_dn,
+                                bind_password=self.master.config.admin_password)
         try:
             entry = conn.get_entry(VLV_FEATURE_DN, ['cn', 'objectClass'])
         finally:
@@ -201,9 +202,18 @@ class TestAnonymousProxiedAuth(IntegrationTest):
 
         objectclasses = [_text(oc) for oc in entry.get('objectClass', [])]
         assert 'directoryServerFeature' in objectclasses, (
-            "an anonymous bind can no longer read the attributes of the VLV "
+            "an authenticated bind can no longer read the attributes of the "
             "feature entry"
         )
+
+        # An anonymous bind has no DN, so it is outside userdn="ldap:///all":
+        # the entry must drop out of its search result entirely.
+        conn = self._connection()
+        try:
+            with pytest.raises(errors.NotFound):
+                conn.get_entry(VLV_FEATURE_DN, ['cn', 'objectClass'])
+        finally:
+            conn.close()
 
         # 'aci' is outside the targetattr scope of that ACI, so it has to be
         # read as Directory Manager.
@@ -219,8 +229,9 @@ class TestAnonymousProxiedAuth(IntegrationTest):
             "the VLV feature entry grants the proxy right again: %s"
             % granted_proxy
         )
-        assert any('ldap:///anyone' in aci for aci in acis), (
-            "anonymous read on the VLV feature entry was lost: %s" % acis
+        assert any('ldap:///all' in aci for aci in acis), (
+            "read on the VLV feature entry is no longer limited to "
+            "authenticated users: %s" % acis
         )
 
     def test_delegated_admin_can_still_add_config_subentry(self):
