@@ -19,7 +19,7 @@ description: |
 discover:
     how: fmf
     url: https://github.com/freeipa/ci-freeipa
-    ref: main
+    ref: e884a10380c5dbbf54123eb27b3aef8dcd6f3aad
     test: "^/tmt/tests/"
 prepare:
     how: install
