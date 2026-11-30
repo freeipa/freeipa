@@ -1689,7 +1689,7 @@ Search for existing certificates.
         Flag('pkey_only?',
             label=_("Primary key only"),
             doc=_("Results should contain primary key attribute only "
-                  "(\"certificate\")"),
+                  "(\"serial_number\")"),
         ),
         Int('timelimit?',
             label=_('Time Limit'),
