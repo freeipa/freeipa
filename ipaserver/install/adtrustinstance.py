@@ -893,7 +893,7 @@ class ADTRUSTInstance(service.Service):
                         "(objectclass=posixGroup)" \
                         "(objectclass=ipaIDObject))" \
                       "(|(uidNumber<=%d)(uidNumber>=%d)" \
-                        "(gidNumber<=%d)(gidNumner>=%d)))" % \
+                        "(gidNumber<=%d)(gidNumber>=%d)))" % \
                      ((base_id - 1), (base_id + id_range_size),
                       (base_id - 1), (base_id + id_range_size))
         if api.Backend.ldap2.get_entries(DN(('cn', 'accounts'), self.suffix),
