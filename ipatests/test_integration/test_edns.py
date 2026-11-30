@@ -7,6 +7,7 @@ from __future__ import absolute_import
 import pytest
 import textwrap
 import os
+import uuid
 from ipatests.test_integration.test_caless import ExternalCA
 from cryptography.hazmat.primitives import serialization
 from ipatests.pytest_ipa.integration import tasks
@@ -118,6 +119,17 @@ def restore_enforced_dns_resolver(host):
     delattr(host, '_enforced_dns_original_resolver')
 
 
+def dot_query_succeeds(client, server, zone):
+    """Check that server answers a DNS query over verified TLS."""
+    result = client.run_command(
+        ["dig", "@%s" % server.hostname,
+         "+tls", "+tls-ca=%s" % paths.IPA_CA_CRT,
+         "+tls-hostname=%s" % server.hostname,
+         "+time=2", "+tries=1", "+short", "SOA", zone],
+        raiseonerr=False)
+    return result.returncode == 0 and bool(result.stdout_text.strip())
+
+
 def setup_dns_over_tls_environment(cls):
     """
     Setup DNS over TLS environment for test classes.
@@ -149,7 +161,7 @@ def setup_dns_over_tls_environment(cls):
 
 
 def verify_queries_encrypted(master, replicas, clients,
-                             forwarder="1.1.1.1#853",
+                             forwarder="1.1.1.1",
                              dns_hostname="freeipa.org"):
     """
     Helper function to verify that queries are encrypted and
@@ -162,6 +174,9 @@ def verify_queries_encrypted(master, replicas, clients,
         cache-min-ttl: 0
         cache-max-ttl: 0
     """)
+    # Use a unique name so neither named nor unbound can answer from cache;
+    # the query must reach the upstream forwarder.
+    query = "%s.%s" % (uuid.uuid4().hex, dns_hostname)
 
     for server in [master] + replicas:
         server.put_file_contents(
@@ -172,10 +187,10 @@ def verify_queries_encrypted(master, replicas, clients,
         server.run_command(
             ["journalctl", "--flush", "--rotate", "--vacuum-time=1s"]
         )
-        server.run_command(["dig", dns_hostname])
+        server.run_command(["dig", query])
         log_output = server.run_command(
-            ["journalctl", "-u", "unbound", "--grep", forwarder]
-        )
+            ["journalctl", "-u", "unbound", "--grep", forwarder],
+            raiseonerr=False)
         assert forwarder in log_output.stdout_text, (
             f"Forwarder {forwarder} not found in logs on "
             f"{server.hostname}"
@@ -185,10 +200,10 @@ def verify_queries_encrypted(master, replicas, clients,
         )
 
     for client in clients:
-        client.run_command(["dig", dns_hostname])
+        client.run_command(["dig", query])
         log_output = master.run_command(
-            ["journalctl", "-u", "unbound", "--grep", forwarder]
-        )
+            ["journalctl", "-u", "unbound", "--grep", forwarder],
+            raiseonerr=False)
 
         assert forwarder in log_output.stdout_text, (
             f"Forwarder {forwarder} not found in logs on master for "
@@ -350,7 +365,8 @@ class TestDNSOverTLS_RelaxedPolicy(IntegrationTest):
         )
         args = [
             "--dns-over-tls",
-            "--no-dnssec-validation"
+            "--no-dnssec-validation",
+            "--enable-dns-updates"
         ]
         tasks.install_client(
             self.master,
@@ -376,6 +392,75 @@ class TestDNSOverTLS_RelaxedPolicy(IntegrationTest):
             [self.replicas[0]],
             [self.clients[0]]
         )
+
+    def test_client_nsupdate_over_dot(self):
+        """
+        An enrolled client updates its A record over DNS over TLS.
+        """
+        client = self.clients[0]
+        hostname = client.hostname
+
+        sssd_conf = client.get_file_contents(
+            paths.SSSD_CONF, encoding='utf-8')
+        assert 'dyndns_update = True' in sssd_conf
+        assert ('dyndns_server = dns+tls://%s:853#%s'
+                % (self.master.ip, self.master.hostname)) in sssd_conf
+        principal = "host/%s@%s" % (hostname, client.domain.realm)
+        nsupdate_file = "/tmp/dot-nsupdate.txt"
+        nsupdate_content = (
+            "server %s 853\n"
+            "update delete %s. A\n"
+            "update add %s. 1200 IN A %s\n"
+            "send\n"
+        ) % (self.master.hostname, hostname, hostname, client.ip)
+        client.put_file_contents(nsupdate_file, nsupdate_content)
+        client.run_command(
+            ["kinit", "-k", "-t", paths.KRB5_KEYTAB, principal])
+        result = client.run_command([
+            "nsupdate", "-g", "-v", "-D",
+            "-p", "853", "-S", "-H", self.master.hostname,
+            nsupdate_file
+        ])
+        assert "NOERROR" in result.stdout_text
+        record = tasks.find_dns_record(
+            self.master, client.domain.name, hostname.split(".", 1)[0])
+        assert client.ip in record.stdout_text
+        client.run_command(["rm", "-f", nsupdate_file], raiseonerr=False)
+
+    def test_relaxed_allows_non_dot_client_and_plaintext_fallback(self):
+        """
+        Relaxed policy still serves plaintext DNS to clients without DoT.
+        """
+        reject_853 = (
+            "rule family=\"ipv4\" port port=\"853\" protocol=\"tcp\" reject")
+        # Replace the DoT client with one that does not use DNS over TLS
+        tasks.uninstall_client(self.clients[0])
+        self.clients[0].put_file_contents(
+            paths.RESOLV_CONF,
+            "nameserver %s" % self.master.ip
+        )
+        tasks.install_client(
+            self.master,
+            self.clients[0],
+            nameservers=None
+        )
+
+        # Block DNS over TLS and check plaintext DNS still works
+        self.master.run_command(
+            ["firewall-cmd", "--add-rich-rule", reject_853])
+        try:
+            assert not dot_query_succeeds(
+                self.clients[0], self.master, self.master.domain.name)
+            result = self.clients[0].run_command(
+                ["dig", "@%s" % self.master.ip, "+time=2", "+tries=1",
+                 "+short", "SOA", self.master.domain.name],
+                raiseonerr=False)
+            assert result.returncode == 0
+            assert result.stdout_text.strip()
+        finally:
+            self.master.run_command(
+                ["firewall-cmd", "--remove-rich-rule", reject_853],
+                raiseonerr=False)
 
     def test_uninstall_all(self):
         """
@@ -540,6 +625,52 @@ class TestDNSOverTLS_EnforcedPolicy_IPA_CA(IntegrationTest):
             [self.clients[0]]
         )
 
+    def test_enforced_policy_rejects_plaintext_dns(self):
+        """
+        Enforced policy refuses remote plaintext DNS but keeps DoT working.
+        """
+        named_conf = self.master.get_file_contents(
+            paths.NAMED_CONF, encoding='utf-8')
+        assert 'listen-on tls local-tls { any; };' in named_conf
+        assert 'listen-on { 127.0.0.1; };' in named_conf
+        # Positive control: a DNS query over TLS still works, so the
+        # failure below is caused by the policy and not by a dead server.
+        assert dot_query_succeeds(
+            self.clients[0], self.master, self.master.domain.name)
+
+        result = self.clients[0].run_command(
+            ["dig", "@%s" % self.master.ip, "+time=2", "+tries=1",
+             "+short", "SOA", self.master.domain.name],
+            raiseonerr=False)
+        assert result.returncode != 0
+        output = (result.stdout_text + result.stderr_text).lower()
+        assert ("communications error" in output
+                or "connection refused" in output
+                or "connection timed out" in output)
+
+    def test_enforced_policy_client_and_replica_dot_config(self):
+        """
+        Enforced policy is applied to both the client and the replica.
+        """
+        client = self.clients[0]
+        resolv = client.get_file_contents(paths.RESOLV_CONF, encoding='utf-8')
+        assert "nameserver 127.0.0.55" in resolv
+
+        unbound_conf = client.get_file_contents(
+            paths.UNBOUND_CONF, encoding='utf-8')
+        assert ("forward-addr: %s#%s" % (
+            self.master.ip, self.master.hostname)) in unbound_conf
+        assert 'forward-tls-upstream: yes' in unbound_conf
+
+        # Resolve the IPA zone through the client's encrypted resolver
+        result = client.run_command(
+            ["dig", "+short", "SOA", self.master.domain.name])
+        assert result.stdout_text.strip()
+
+        named_conf = self.replicas[0].get_file_contents(
+            paths.NAMED_CONF, encoding='utf-8')
+        assert 'listen-on { 127.0.0.1; };' in named_conf
+
     def test_uninstall_all_enforced_ipa_ca(self):
         """
         This test ensures that all hosts can be uninstalled correctly.
@@ -688,3 +819,83 @@ class TestDNS_DoT(TestDNS):
             paths.UNBOUND_CONF, encoding='utf-8'
         )
         assert 'forward-addr: 1.1.1.1#cloudflare-dns.com' in contents
+        assert 'forward-tls-upstream: yes' in contents
+
+
+@pytest.mark.skipif(
+    osinfo.id == 'fedora' and osinfo.version_number < (42,),
+    reason='Encrypted DNS not supported in Fedora < 42')
+class TestDNSOverTLS_ReconfigureAndReplicaNoDNS(IntegrationTest):
+    """Tests for DNS over TLS via ipa-dns-install and replica without DNS."""
+
+    topology = 'line'
+    num_replicas = 1
+    num_clients = 0
+
+    @classmethod
+    def install(cls, mh):
+        Firewall(cls.master).enable_service("dns-over-tls")
+        for host in [cls.master, cls.replicas[0]]:
+            tasks.install_packages(host, ['*ipa-server-encrypted-dns'])
+
+    def test_enable_dot_on_existing_dns_via_ipa_dns_install(self):
+        """
+        ipa-dns-install enables DoT on an existing DNS server.
+        """
+        tasks.install_master(self.master)
+        named_before = self.master.get_file_contents(
+            paths.NAMED_CONF, encoding='utf-8')
+        assert 'listen-on tls local-tls' not in named_before
+
+        args = [
+            "--dns-over-tls",
+            "--dot-forwarder", "1.1.1.1#cloudflare-dns.com",
+            "--no-dnssec-validation",
+            "--dns-policy", "relaxed"
+        ]
+        tasks.install_dns(self.master, extra_args=args)
+
+        named_conf = self.master.get_file_contents(
+            paths.NAMED_CONF, encoding='utf-8')
+        assert 'listen-on tls local-tls { any; };' in named_conf
+        contents = self.master.get_file_contents(
+            paths.UNBOUND_CONF, encoding='utf-8')
+        assert 'forward-addr: 1.1.1.1#cloudflare-dns.com' in contents
+        assert 'forward-tls-upstream: yes' in contents
+        verify_queries_encrypted(self.master, [], [])
+
+    def test_replica_without_dns_gets_client_like_dot_config(self):
+        """
+        A replica without DNS gets the client-like DoT configuration.
+        """
+        self.replicas[0].put_file_contents(
+            paths.RESOLV_CONF,
+            "nameserver %s" % self.master.ip
+        )
+        args = [
+            "--dns-over-tls"
+        ]
+        tasks.install_replica(
+            self.master,
+            self.replicas[0],
+            setup_dns=False,
+            promote=False,
+            nameservers=None,
+            extra_args=args
+        )
+
+        contents = self.replicas[0].get_file_contents(
+            paths.UNBOUND_CONF, encoding='utf-8')
+        assert ("forward-addr: %s#%s" % (
+            self.master.ip, self.master.hostname)) in contents
+        assert 'forward-tls-upstream: yes' in contents
+
+        active = self.replicas[0].run_command(
+            ["systemctl", "is-active", "unbound"], raiseonerr=False)
+        assert active.stdout_text.strip() == "active"
+
+        role = self.master.run_command([
+            "ipa", "server-role-show", self.replicas[0].hostname,
+            "DNS server"
+        ])
+        assert "Role status: enabled" not in role.stdout_text
