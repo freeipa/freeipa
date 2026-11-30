@@ -208,7 +208,7 @@ class topologysegment(LDAPObject):
         Str(
             'nsds5replicatedattributelist?',
             cli_name='replattrs',
-            label='Attributes to replicate',
+            label=_('Attributes to exclude from replication'),
             doc=_('Attributes that are not replicated to a consumer server '
                   'during a fractional update. E.g., `(objectclass=*) '
                   '$ EXCLUDE accountlockout memberof'),
@@ -216,7 +216,7 @@ class topologysegment(LDAPObject):
         Str(
             'nsds5replicatedattributelisttotal?',
             cli_name='replattrstotal',
-            label=_('Attributes for total update'),
+            label=_('Attributes to exclude from total update'),
             doc=_('Attributes that are not replicated to a consumer server '
                   'during a total update. E.g. (objectclass=*) $ EXCLUDE '
                   'accountlockout'),
