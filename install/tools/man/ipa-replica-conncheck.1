@@ -59,7 +59,7 @@ Remote replica machine address
 \fB\-c\fR, \fB\-\-check\-ca\fR
 Include in a check also a set of dogtag connection requirements. Only needed when the master was installed with Dogtag 9 or lower.
 .TP
-\fB\-h\fR \fIHOSTNAME\fR, \fB\-\-hostname\fR=\fIHOSTNAME\fR
+\fB\-\-hostname\fR=\fIHOSTNAME\fR
 The hostname of this server (FQDN). By default the result of getfqdn() call from Python's socket module is used.
 .TP
 \fB\-d\fR, \fB\-\-debug\fR
@@ -67,6 +67,9 @@ Print debugging information
 .TP
 \fB\-q\fR, \fB\-\-quiet\fR
 Output only errors
+.TP
+\fB\-\-no\-log\fR
+Do not log into a file
 
 .SH "EXAMPLES"
 .TP
