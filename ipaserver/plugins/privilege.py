@@ -302,7 +302,7 @@ class privilege_remove_permission(LDAPRemoveReverseMember):
         output.Entry('result'),
         output.Output('failed',
             type=dict,
-            doc=_('Members that could not be added'),
+            doc=_('Members that could not be removed'),
         ),
         output.Output(
             'completed',
