@@ -7,10 +7,13 @@ Developers:
 	007hacky007
 	Abhijeet
 	Abhijeet Kasurde
+	Abhinay Reddy Peddireddy
 	Adam Misnyovszki
 	Adam Williamson
 	Adam Young
 	Ade Lee
+	Akshay Sakure
+	Alan Latteri
 	Aleksandr Sharov
 	Aleksei Slaikovskii
 	Ales 'alich' Marecek
@@ -27,11 +30,14 @@ Developers:
 	Ana Krivokapić
 	Andi Chandler
 	Andika Triwidada
+	Andrei Stepanov
 	Andrew Novak
+	Andrew Rukin
 	Andrew Wnuk
 	Antonio Torres
 	Antonio Torres Moríñigo
 	Anuja More
+	apeddire-wq
 	Ariel O. Barria
 	Arif Budiman
 	Armando Neto
@@ -41,6 +47,7 @@ Developers:
 	Brian Cook
 	Brian J. Murrell
 	Brian Turek
+	ButterflyOfFire
 	Carl George
 	Carla Martinez
 	Cédric Jeanneret
@@ -78,6 +85,7 @@ Developers:
 	Francesco Marella
 	Francisco Trivino
 	François Cami
+	François Grieu
 	Frank Cusack
 	Fraser Tweedale
 	Frederik Himpe
@@ -88,6 +96,7 @@ Developers:
 	Gowrishankar Rajaiyan
 	Günther Deschner
 	Hela Basa
+	Hosted Weblate
 	hsu zangmen
 	Ian Brown
 	Ian Kumlien
@@ -95,6 +104,7 @@ Developers:
 	Iker Pedrosa
 	Isaac Boukris
 	Jakub Hrozek
+	Jakub Jelen
 	James Groffen
 	Jan Barta
 	Jan Cholasta
@@ -126,6 +136,7 @@ Developers:
 	Kaleemullah Siddiqui
 	Karl MacMillan
 	Kevin McCarthy
+	Kjartan Maraas
 	Krzysztof Klimonda
 	Kyle Baker
 	Lars Sjostrom
@@ -140,6 +151,7 @@ Developers:
 	Lynn Root
 	Madhuri Upadhye
 	Marcin Stanclik
+	Marcos Soutullo
 	Mark McLoughlin
 	Mark Reynolds
 	Marko Myllynen
@@ -163,6 +175,7 @@ Developers:
 	MOHAMMAD SAMI
 	N M
 	Nalin Dahyabhai
+	Nathan
 	Nathan Kinder
 	Nathaniel McCallum
 	ndehadra
@@ -194,8 +207,10 @@ Developers:
 	Petr Voborník
 	Piotr Drąg
 	PRANAV THUBE
+	Priyanka Doiphode
 	Rafael Fontenelle
 	Rafael Guterres Jeffman
+	Rakesh Kumar
 	realsobek
 	René Genz
 	Rich Megginson
@@ -205,6 +220,7 @@ Developers:
 	Robbie Harwood
 	Robert Collins
 	Robert Kuska
+	rus svinka
 	s1341
 	Sam Bristow
 	Sam Morris
@@ -212,6 +228,7 @@ Developers:
 	Sergey Orlov
 	Sergio Oliveira Campos
 	Serhii Tsymbaliuk
+	Shajith Arul Simon
 	Shalini Khandelwal
 	shanyin
 	Shunsuke matsumoto
@@ -249,6 +266,7 @@ Developers:
 	Veronika Miticka
 	Viacheslav Sychov
 	Viktor Ashirov
+	Vinícius Ferrão
 	Vit Mojzis
 	W. Michael Petullo
 	Weblate
