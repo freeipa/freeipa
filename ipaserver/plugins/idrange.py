@@ -101,7 +101,7 @@ If e.g. a range for a trusted domain is configured with the following values:
  base-id = 1200000
  range-size = 200000
  rid-base = 0
-the RIDs 0 to 199999 are mapped to the Posix ID from 1200000 to 13999999. So
+the RIDs 0 to 199999 are mapped to the Posix ID from 1200000 to 1399999. So
 RID 1000 <-> Posix ID 1201000
 
 
