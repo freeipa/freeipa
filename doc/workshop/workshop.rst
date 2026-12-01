@@ -41,6 +41,7 @@ Optional units—choose the topics that are relevant to you:
 - :ref:`Unit 10: SSH user and host key management <10-ssh-key-management>`
 - :ref:`Unit 11: Kerberos ticket policy <11-kerberos-ticket-policy>`
 - :ref:`Unit 12: External IdP support <12-external-idp-support>`
+- :ref:`Unit 13: Two-factor authentication with OTP tokens <13-otp-tokens>`
 
 Editing files on VMs
 --------------------
