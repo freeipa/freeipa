@@ -21,8 +21,8 @@ from ipalib import api
 if not api.isdone('bootstrap'):
     # ipatests/conftest.py normally does this before a test module is
     # imported; keep the module usable on its own too.
-    api.bootstrap(context=u'cli', in_server=False, fallback=False,
-                  in_tree=True, domain=u'ipa.test', server=u'master.ipa.test')
+    api.bootstrap(context='cli', in_server=False, fallback=False,
+                  in_tree=True, domain='ipa.test', server='master.ipa.test')
 
 from ipalib.aci import ACI
 from ipaplatform.paths import paths
