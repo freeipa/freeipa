@@ -465,14 +465,6 @@ class TestSMB(IntegrationTest):
         account lockout does not apply to SMB at all and the password can be
         guessed online without a limit.
         """
-        # ntlm_failure() exists only while the Samba regression it tracks
-        # (issue 9999) is live; trees where the method is gone have working
-        # NTLM and the test runs.
-        if getattr(self, 'ntlm_failure', None) and self.ntlm_failure():
-            pytest.skip(
-                'NTLM authentication is broken in this Samba version, '
-                'see https://codeberg.org/freeipa/freeipa/issues/9999')
-
         user = 'smb_lockout_user'
         password = 'SecretLockout1'
         group = 'smb_lockout_group'
@@ -586,11 +578,6 @@ class TestSMB(IntegrationTest):
         issued; the SMB side has to refuse the NTLM logon too, or disabling
         an account leaves its NT hash working.
         """
-        if getattr(self, 'ntlm_failure', None) and self.ntlm_failure():
-            pytest.skip(
-                'NTLM authentication is broken in this Samba version, '
-                'see https://codeberg.org/freeipa/freeipa/issues/9999')
-
         user = 'smb_disabled_user'
         password = 'SecretDisabled1'
         unc = '//{}'.format(self.smbserver.hostname)
