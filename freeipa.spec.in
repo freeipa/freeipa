@@ -1407,8 +1407,8 @@ if [ $1 = 0 ]; then
     /bin/systemctl --quiet disable ipa.service || :
     # Skip systemctl calls when leapp upgrade is in progress
     if [ -z "$LEAPP_IPU_IN_PROGRESS" ] ; then
-        /bin/systemctl reload-or-try-restart dbus
-        /bin/systemctl reload-or-try-restart oddjobd
+        /bin/systemctl reload-or-try-restart dbus || :
+        /bin/systemctl reload-or-try-restart oddjobd || :
     fi
 # END
 fi
