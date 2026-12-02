@@ -253,10 +253,16 @@ def get_ods_keys(zone_name):
             key_type = 'ZSK'
 
         # transform key state to timestamps for BIND with equivalent semantics
-        ods_times = sql2datetimes(row)
-        key_data.update(
-            ods2bind_timestamps(row['state'], key_type, ods_times)
-        )
+        if 'bind_timestamps' in row.keys():
+            # ODS 2.x already translated the enforcer's completed decisions.
+            # Keep the legacy Created conversion to preserve existing DNs.
+            key_data['idnsSecKeyCreated'] = sql2datetime(row['generate'])
+            key_data.update(row['bind_timestamps'])
+        else:
+            ods_times = sql2datetimes(row)
+            key_data.update(
+                ods2bind_timestamps(row['state'], key_type, ods_times)
+            )
 
         key_data.update(sql2ldap_algorithm(row['algorithm']))
         key_id = "%s-%s-%s" % (
@@ -266,6 +272,9 @@ def get_ods_keys(zone_name):
         )
 
         key_data.update(sql2ldap_keyid(row['HSMkey_id']))
+        if key_id in keys:
+            raise RuntimeError(
+                "Duplicate ODS key metadata identity: %s" % key_id)
         keys[key_id] = key_data
         logger.debug("key %s metadata: %s", key_id, key_data)
 
@@ -447,7 +456,37 @@ def master2ldap_zone_keys_sync(ldapkeydb, localhsm):
     sync_set_metadata_2ldap('master2ldap_zone_keys', privkeys_local, keypairs_ldap)
     ldapkeydb.flush()
 
-def master2ldap_zone_keys_purge(ldapkeydb, localhsm):
+
+def referenced_ldap_zone_keys(ldap, dns_dn):
+    """Return all locators referenced by DNS key metadata, across zones."""
+    try:
+        entries = ldap.get_entries(
+            base_dn=dns_dn, filter='(objectClass=idnsSecKey)',
+            attrs_list=['idnsSecKeyRef'], paged_search=True)
+    except ipalib.errors.NotFound:
+        # Distinguish an empty result from a missing DNS subtree.
+        ldap.get_entry(dns_dn, attrs_list=['objectClass'])
+        return set()
+    # get_entries raises on truncated results. Never purge on an incomplete
+    # search or a reference format we cannot interpret.
+    result = set()
+    for entry in entries:
+        refs = entry.get('idnsSecKeyRef', [])
+        if len(refs) != 1:
+            raise RuntimeError("Missing or ambiguous DNSSEC key reference")
+        ref = refs[0]
+        prefix = 'pkcs11:object='
+        if not ref.startswith(prefix):
+            raise RuntimeError("Unsupported DNSSEC key reference")
+        label = ref[len(prefix):]
+        key_id = bytes.fromhex(label)
+        if not key_id or key_id.hex() != label.lower():
+            raise RuntimeError("Unsupported DNSSEC key locator")
+        result.add(key_id)
+    return result
+
+
+def master2ldap_zone_keys_purge(ldapkeydb, localhsm, ldap, dns_dn, db):
     """purge removed key material from LDAP (but not metadata)
 
     Keys which are present in LDAP but not in local HSM will be removed.
@@ -470,6 +509,17 @@ def master2ldap_zone_keys_purge(ldapkeydb, localhsm):
     deleted_key_ids = set(keypairs_ldap) - set(pubkeys_local)
     logger.debug("zone keys deleted from local HSM but present in LDAP: %s",
                  hex_set(deleted_key_ids))
+    if deleted_key_ids:
+        # A per-zone update does not reconcile every LDAP reference. Also
+        # preserve material if KASP still expects a key missing from HSM.
+        referenced = referenced_ldap_zone_keys(ldap, dns_dn)
+        if db.reconcile_ods21:
+            referenced.update(db.referenced_key_ids())
+        retained = deleted_key_ids & referenced
+        if retained:
+            logger.error("Retaining missing HSM keys still referenced by "
+                         "LDAP or ODS: %s", hex_set(retained))
+        deleted_key_ids -= referenced
     for zkey_id in deleted_key_ids:
         keypairs_ldap[zkey_id].schedule_deletion()
     ldapkeydb.flush()
@@ -614,38 +664,55 @@ def sync_zone(ldap, dns_dn, zone_name):
 
     new_keys_id = ods_keys_id - ldap_keys_id
     logger.info('%s: new key metadata from ODS: %s', zone_name, new_keys_id)
+    if db.reconcile_ods21 and ldap_keys_id and not ods_keys_id:
+        raise RuntimeError("Refusing to remove all metadata for an ODS zone")
     for key_id in new_keys_id:
+        metadata = db.new_key_metadata(ods_keys[key_id])
+        if metadata is None:
+            continue
         cn = "cn=%s" % key_id
         key_dn = DN(cn, keys_dn)
         logger.debug('%s: adding key metadata "%s" to LDAP', zone_name, key_dn)
         ldap_key = ldap.make_entry(key_dn,
                                    objectClass=['idnsSecKey'],
-                                   **ods_keys[key_id])
+                                   **metadata)
         ldap.add_entry(ldap_key)
 
-    deleted_keys_id = ldap_keys_id - ods_keys_id
-    logger.info('%s: deleted key metadata in LDAP: %s',
-                zone_name, deleted_keys_id)
-    for key_id in deleted_keys_id:
-        cn = "cn=%s" % key_id
-        key_dn = DN(cn, keys_dn)
-        logger.debug('%s: deleting key metadata "%s" from LDAP',
-                     zone_name, key_dn)
-        ldap.delete_entry(key_dn)
+    def delete_obsolete_keys():
+        deleted_keys_id = ldap_keys_id - ods_keys_id
+        logger.info('%s: deleted key metadata in LDAP: %s',
+                    zone_name, deleted_keys_id)
+        for key_id in deleted_keys_id:
+            cn = "cn=%s" % key_id
+            key_dn = DN(cn, keys_dn)
+            logger.debug('%s: deleting key metadata "%s" from LDAP',
+                         zone_name, key_dn)
+            ldap.delete_entry(key_dn)
 
     update_keys_id = ldap_keys_id.intersection(ods_keys_id)
     logger.info('%s: key metadata in LDAP & ODS: %s',
                 zone_name, update_keys_id)
+    if db.reconcile_ods21:
+        # Apply active successors first, but do not assume atomic replication.
+        update_keys_id = sorted(update_keys_id, key=lambda key_id:
+                                'idnsSecKeyActivate' not in ods_keys[key_id])
+    else:
+        # Preserve legacy ODS 1.4 ordering.
+        delete_obsolete_keys()
     for key_id in update_keys_id:
         ldap_key = ldap_keys[key_id]
         ods_key = ods_keys[key_id]
         logger.debug('%s: updating key metadata "%s" in LDAP',
                      zone_name, ldap_key.dn)
-        ldap_key.update(ods_key)
+        db.update_key_metadata(ldap_key, ods_key)
         try:
             ldap.update_entry(ldap_key)
         except ipalib.errors.EmptyModlist:
             continue
+
+    if db.reconcile_ods21:
+        delete_obsolete_keys()
+
 
 def cleanup_ldap_zone(ldap, dns_dn, zone_name):
     """delete all key metadata about zone keys for single DNS zone
@@ -777,9 +844,8 @@ try:
             sync_zone(ldap, dns_dn, zone_name)
 
     ### DNSSEC master: DNSSEC key material purging
-    # references to old key material were removed above in sync_zone()
-    # so now we can purge old key material from LDAP
-    master2ldap_zone_keys_purge(ldapkeydb, localhsm)
+    # Purge only keys with no references in the whole DNS subtree.
+    master2ldap_zone_keys_purge(ldapkeydb, localhsm, ldap, dns_dn, db)
 
 except Exception as ex:
     msg = "ipa-ods-exporter exception: %s" % traceback.format_exc(ex)

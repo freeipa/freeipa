@@ -29,6 +29,16 @@ class AbstractODSDBConnection(metaclass=abc.ABCMeta):
     def get_keys_for_zone(self, zone_id):
         """Returns a list of keys for the given zone_id."""
 
+    reconcile_ods21 = False
+
+    def new_key_metadata(self, ods_key):
+        """Return metadata for a new LDAP entry, or None to defer it."""
+        return ods_key
+
+    def update_key_metadata(self, ldap_key, ods_key):
+        """Update an existing LDAP entry (legacy additive semantics)."""
+        ldap_key.update(ods_key)
+
     def close(self):
         """Closes the connection to the kasp database."""
         self._db.close()
