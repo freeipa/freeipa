@@ -71,13 +71,13 @@ existing trust relationships to other domains.
 .TP
 \fB\-\-add\-sids\fR
 Add SIDs to existing users and groups as one of the final steps of the
-ipa\-adtrust\-install run. If there a many existing users and groups and a
+ipa\-adtrust\-install run. If there are many existing users and groups and a
 couple of replicas in the environment this operation might lead to a high
 replication traffic and a performance degradation of all IPA servers in the
 environment. To avoid this the SID generation can be run after
 ipa\-adtrust\-install is run and scheduled independently. To start this task
 you have to load an edited version of ipa-sidgen-task-run.ldif with the
-ldapmodify command info the directory server.
+ldapmodify command into the directory server.
 .TP
 \fB\-\-add\-agents\fR
 Add IPA masters to the list that allows to serve information about
@@ -114,7 +114,7 @@ The password of the user with administrative privileges for this IPA server. Wil
 The credentials of the admin user will be used to obtain Kerberos ticket before configuring cross-realm trusts support and afterwards, to ensure that the ticket contains MS-PAC information required to actually add a trust with Active Directory domain via 'ipa trust\-add \-\-type=ad' command.
 .TP
 \fB\-\-enable\-compat\fR
-Enables support for trusted domains users for old clients through Schema Compatibility plugin.
+Enables support for trusted domain users for old clients through Schema Compatibility plugin.
 SSSD supports trusted domains natively starting with version 1.9. For platforms that
 lack SSSD or run older SSSD version one needs to use this option. When enabled, slapi\-nis package
 needs to be installed and schema\-compat\-plugin will be configured to provide lookup of
