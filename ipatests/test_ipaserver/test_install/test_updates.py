@@ -148,8 +148,11 @@ class TestKrbPrincipalCreationHardening:
 
     def test_file_is_in_the_shipped_set(self):
         """An update file that is not in app_DATA is never installed."""
-        with open(os.path.join(SOURCE_UPDATES, 'Makefile.am'),
-                  encoding='utf-8') as handle:
+        filename = os.path.join(SOURCE_UPDATES, 'Makefile.am')
+        if not os.path.isfile(filename):
+            pytest.skip('install/updates/Makefile.am is not available')
+
+        with open(filename, encoding='utf-8') as handle:
             shipped = handle.read()
         assert UPDATE_FILE in shipped, (
             '%s is not listed in install/updates/Makefile.am' % UPDATE_FILE)
