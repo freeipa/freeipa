@@ -697,8 +697,13 @@ class TestHSMcertFixKRA(BaseHSMTest):
         check_status(self.master, 11, "CA_UNREACHABLE")
 
         self.master.run_command(['ipa-cert-fix', '-v'], stdin_text='yes\n')
+
+        # Let in-flight renewal helpers finish before restarting certmonger.
+        check_status(self.master, 12, "MONITORING", timeout=1200)
+
         self.master.run_command(['systemctl', 'restart', 'certmonger'])
 
+        # Check that certmonger picks those certs up after the restart
         check_status(self.master, 12, "MONITORING")
 
 
