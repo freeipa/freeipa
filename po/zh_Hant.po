@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: freeipa 4.12.0.dev202405281307+git69c6a817c\n"
 "Report-Msgid-Bugs-To: https://codeberg.org/freeipa/freeipa/issues/new\n"
 "POT-Creation-Date: 2024-05-28 15:09+0200\n"
-"PO-Revision-Date: 2026-11-26 07:24+0000\n"
+"PO-Revision-Date: 2026-12-03 07:15+0000\n"
 "Last-Translator: hsu zangmen <chzang55@gmail.com>\n"
 "Language-Team: Chinese (Traditional Han script) <https://"
 "translate.fedoraproject.org/projects/freeipa/master/zh_Hant/>\n"
@@ -16,7 +16,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 2026.11.2\n"
+"X-Generator: Weblate 2026.12\n"
 
 #, c-format
 msgid "cannot open configuration file %s\n"
@@ -7341,55 +7341,55 @@ msgid "Number of conditions added"
 msgstr "新增的條件數量"
 
 msgid "Remove default (fallback) group for all unmatched entries."
-msgstr ""
+msgstr "移除所有未匹配項目的預設（備用）群組。"
 
 msgid "Set default (fallback) group for all unmatched entries."
-msgstr ""
+msgstr "為所有未匹配的項目設定預設（備用）群組。"
 
 msgid "Default (fallback) group for entries to land"
-msgstr ""
+msgstr "條目應歸屬的預設（備用）群組"
 
 msgid "Display information about the default (fallback) automember groups."
-msgstr ""
+msgstr "顯示有關預設（備用）自動成員群組的資訊。"
 
 msgid "Delete an automember rule."
-msgstr ""
+msgstr "刪除自動成員規則。"
 
 msgid "Search for automember rules."
-msgstr ""
+msgstr "搜尋自動成員規則。"
 
 msgid "Modify an automember rule."
-msgstr ""
+msgstr "修改自動成員規則。"
 
 msgid "Rebuild auto membership."
-msgstr ""
+msgstr "重建自動成員資格。"
 
 msgid "Rebuild membership for all members of a grouping"
-msgstr ""
+msgstr "為群組中的所有成員重新建立成員資格"
 
 msgid "Rebuild membership for specified users"
-msgstr ""
+msgstr "為指定使用者重建成員資格"
 
 msgid "Rebuild membership for specified hosts"
-msgstr ""
+msgstr "為指定主機重建成員資格"
 
 msgid "No wait"
-msgstr ""
+msgstr "無需等待"
 
 msgid "Don't wait for rebuilding membership"
-msgstr ""
+msgstr "別等到成員資格需要重建時才行動"
 
 msgid "Remove conditions from an automember rule."
-msgstr ""
+msgstr "從自動成員規則中移除條件。"
 
 msgid "Conditions that could not be removed"
-msgstr ""
+msgstr "無法移除的條件"
 
 msgid "Number of conditions removed"
-msgstr ""
+msgstr "已移除的條件數量"
 
 msgid "Display information about an automember rule."
-msgstr ""
+msgstr "顯示有關自動成員規則的資訊。"
 
 msgid ""
 "\n"
@@ -7474,94 +7474,94 @@ msgid ""
 msgstr ""
 
 msgid "Checks if any of the servers has the CA service enabled."
-msgstr ""
+msgstr "檢查是否有任何伺服器已啟用 CA 服務。"
 
 msgid "Search for existing certificates."
-msgstr ""
+msgstr "搜尋現有存在的憑證。"
 
 msgid "Match cn attribute in subject"
 msgstr ""
 
 msgid "Reason"
-msgstr ""
+msgstr "理由"
 
 msgid "Reason for revoking the certificate (0-10)"
-msgstr ""
+msgstr "撤銷證書的理由 (0-10)"
 
 msgid "minimum serial number"
-msgstr ""
+msgstr "最小值序號"
 
 msgid "maximum serial number"
-msgstr ""
+msgstr "最大值序號"
 
 msgid "match the common name exactly"
-msgstr ""
+msgstr "與通用名稱完全相符"
 
 msgid "Valid not after from this date (YYYY-mm-dd)"
-msgstr ""
+msgstr "自此日期起失效 （YYYY-mm-dd）"
 
 msgid "Valid not after to this date (YYYY-mm-dd)"
-msgstr ""
+msgstr "此日期之後即失效 （YYYY-mm-dd）"
 
 msgid "Valid not before from this date (YYYY-mm-dd)"
-msgstr ""
+msgstr "自此日期起為有效 （YYYY-mm-dd）"
 
 msgid "Valid not before to this date (YYYY-mm-dd)"
-msgstr ""
+msgstr "此日期之前無效 （YYYY-mm-dd）"
 
 msgid "Issued on from this date (YYYY-mm-dd)"
-msgstr ""
+msgstr "自此日期起生效 （YYYY-mm-dd）"
 
 msgid "Issued on to this date (YYYY-mm-dd)"
-msgstr ""
+msgstr "發行日期為本日（YYYY-mm-dd）"
 
 msgid "Revoked on from this date (YYYY-mm-dd)"
-msgstr ""
+msgstr "自此日期起撤銷 （YYYY-mm-dd）"
 
 msgid "Revoked on to this date (YYYY-mm-dd)"
-msgstr ""
+msgstr "截至本日已撤銷 （YYYY-mm-dd）"
 
 msgid "Maximum number of certs returned"
-msgstr ""
+msgstr "返回的憑證最大數量"
 
 msgid "Take a revoked certificate off hold."
-msgstr ""
+msgstr "解除已撤銷憑證的暫停狀態。"
 
 msgid "Serial number"
-msgstr ""
+msgstr "序號"
 
 msgid "Serial number in decimal or if prefixed with 0x in hexadecimal"
-msgstr ""
+msgstr "序號以十進位形式表示，若前綴為 0x 則為十六進位"
 
 msgid "Submit a certificate signing request."
-msgstr ""
+msgstr "提交憑證簽署請求。"
 
 msgid "CSR"
-msgstr ""
+msgstr "CSR"
 
 msgid "Service principal for this certificate (e.g. HTTP/test.example.com)"
-msgstr ""
+msgstr "此憑證的服務主體（例如：HTTP/test.example.com）"
 
 msgid "automatically add the principal if it doesn't exist"
-msgstr ""
+msgstr "若主體不存在，則自動新增該主體"
 
 msgid "Revoke a certificate."
-msgstr ""
+msgstr "撤銷憑證。"
 
 msgid "Retrieve an existing certificate."
-msgstr ""
+msgstr "檢索現有的憑證。"
 
 msgid "Output filename"
-msgstr ""
+msgstr "輸出檔案名稱"
 
 msgid "File to store the certificate in."
-msgstr ""
+msgstr "用於儲存憑證的檔案。"
 
 msgid "Check the status of a certificate signing request."
-msgstr ""
+msgstr "檢查憑證簽署請求的狀態。"
 
 msgid "Request id"
-msgstr ""
+msgstr "請求 id"
 
 msgid ""
 "\n"
@@ -7655,117 +7655,119 @@ msgid ""
 msgstr ""
 
 msgid "GID (use this option to set it manually)"
-msgstr ""
+msgstr "GID（請使用此選項進行手動設定）"
 
 msgid "Indirect Member users"
-msgstr ""
+msgstr "間接成員使用者"
 
 msgid "Indirect Member groups"
-msgstr ""
+msgstr "間接成員群組"
 
 msgid "Create a new group."
-msgstr ""
+msgstr "建立一個新群組。"
 
 msgid "Create as a non-POSIX group"
-msgstr ""
+msgstr "以非 POSIX 群組的身分建立"
 
 msgid "Allow adding external non-IPA members from trusted domains"
-msgstr ""
+msgstr "允許從受信任的網域中新增外部非 IPA 成員"
 
 msgid "Add members to a group."
-msgstr ""
+msgstr "將成員加入群組。"
 
 msgid "External member"
-msgstr ""
+msgstr "外部成員"
 
 msgid "Members of a trusted domain in DOM\\name or name@domain form"
 msgstr ""
+"以 DOM\\n"
+"ame 或 name@domain 形式呈現的己信任網域成員"
 
 msgid "Delete group."
-msgstr ""
+msgstr "刪除群組。"
 
 msgid "Detach a managed group from a user."
-msgstr ""
+msgstr "將己受管群組從使用者中移除。"
 
 msgid "Search for groups."
-msgstr ""
+msgstr "搜尋群組。"
 
 msgid "search for private groups"
-msgstr ""
+msgstr "搜尋私有群組"
 
 msgid "search for POSIX groups"
-msgstr ""
+msgstr "搜尋 POSIX 群組"
 
 msgid ""
 "search for groups with support of external non-IPA members from trusted "
 "domains"
-msgstr ""
+msgstr "搜尋由己信任網域中外部非 IPA 成員提供支援的群組"
 
 msgid "search for non-POSIX groups"
-msgstr ""
+msgstr "搜尋非 POSIX 群組"
 
 msgid "Results should contain primary key attribute only (\"group-name\")"
-msgstr ""
+msgstr "結果應僅包含主鍵屬性 (\"group-name\")"
 
 msgid "Search for groups with these member users."
-msgstr ""
+msgstr "搜尋包含這些成員的群組。"
 
 msgid "Search for groups without these member users."
-msgstr ""
+msgstr "搜尋不包含這些成員的群組。"
 
 msgid "Search for groups with these member groups."
-msgstr ""
+msgstr "搜尋包含這些成員群組的群組。"
 
 msgid "Search for groups without these member groups."
-msgstr ""
+msgstr "搜尋不含這些成員群組的群組。"
 
 msgid "Search for groups with these member of groups."
-msgstr ""
+msgstr "搜尋包含這些群組成員的群組。"
 
 msgid "Search for groups without these member of groups."
-msgstr ""
+msgstr "搜尋不包含這些成員的群組。"
 
 msgid "Search for groups with these member of netgroups."
-msgstr ""
+msgstr "搜尋包含這些網路群組成員的群組。"
 
 msgid "Search for groups without these member of netgroups."
-msgstr ""
+msgstr "搜尋不包含這些網路群組成員的群組。"
 
 msgid "Search for groups with these member of roles."
-msgstr ""
+msgstr "搜尋包含這些成員或角色的群組。"
 
 msgid "Search for groups without these member of roles."
-msgstr ""
+msgstr "搜尋不包含這些成員或角色的群組。"
 
 msgid "Search for groups with these member of HBAC rules."
-msgstr ""
+msgstr "搜尋符合這些 HBAC 規則的群組。"
 
 msgid "Search for groups without these member of HBAC rules."
-msgstr ""
+msgstr "搜尋不包含這些成員的群組，符合 HBAC 規則。"
 
 msgid "Search for groups with these member of sudo rules."
-msgstr ""
+msgstr "搜尋符合這些 sudo 規則的群組。"
 
 msgid "Search for groups without these member of sudo rules."
-msgstr ""
+msgstr "搜尋不包含這些成員或 sudo 規則的群組。"
 
 msgid "Modify a group."
-msgstr ""
+msgstr "修改群組。"
 
 msgid "change to a POSIX group"
-msgstr ""
+msgstr "變更為 POSIX 群組"
 
 msgid "change to support external non-IPA members from trusted domains"
-msgstr ""
+msgstr "進行變更，以支援來自己信任網域的外部非 IPA 成員"
 
 msgid "Rename the group object"
-msgstr ""
+msgstr "重新命名群組物件"
 
 msgid "Remove members from a group."
-msgstr ""
+msgstr "從群組中移除成員。"
 
 msgid "Display information about a named group."
-msgstr ""
+msgstr "顯示有關指定群組的資訊。"
 
 msgid ""
 "\n"
@@ -7965,40 +7967,40 @@ msgid ""
 msgstr ""
 
 msgid "Simulate use of Host-based access controls"
-msgstr ""
+msgstr "模擬基於主機的存取控制的使用"
 
 msgid "Target host"
-msgstr ""
+msgstr "目標主機"
 
 msgid "Rules to test. If not specified, --enabled is assumed"
-msgstr ""
+msgstr "待測試的規則。若未指定，則預設為 --enabled"
 
 msgid "Hide details which rules are matched, not matched, or invalid"
-msgstr ""
+msgstr "隱藏哪些規則符合、不符合或無效的詳細資訊"
 
 msgid "Include all enabled IPA rules into test [default]"
-msgstr ""
+msgstr "將所有已啟用的 IPA 規則納入測試 [預設]"
 
 msgid "Include all disabled IPA rules into test"
-msgstr ""
+msgstr "將所有已停用的 IPA 規則納入測試"
 
 msgid "Maximum number of rules to process when no --rules is specified"
-msgstr ""
+msgstr "未指定 --rules 時，最多可處理的規則數"
 
 msgid "Warning"
-msgstr ""
+msgstr "警告"
 
 msgid "Matched rules"
-msgstr ""
+msgstr "己匹配規則"
 
 msgid "Not matched rules"
-msgstr ""
+msgstr "未匹配的規則"
 
 msgid "Non-existent or invalid rules"
-msgstr ""
+msgstr "不存在的或無效的規則"
 
 msgid "Result of simulation"
-msgstr ""
+msgstr "模擬結果"
 
 msgid ""
 "\n"
@@ -8148,31 +8150,31 @@ msgid ""
 msgstr ""
 
 msgid "Range name"
-msgstr ""
+msgstr "範圍名稱"
 
 msgid "First Posix ID of the range"
-msgstr ""
+msgstr "該區間的第一個 POSIX ID"
 
 msgid "Number of IDs in the range"
-msgstr ""
+msgstr "該範圍內的 ID 數量"
 
 msgid "First RID of the corresponding RID range"
-msgstr ""
+msgstr "對應 RID 範圍中的第一個 RID"
 
 msgid "First RID of the secondary RID range"
-msgstr ""
+msgstr "次級 RID 範圍中的第一個 RID"
 
 msgid "Domain SID of the trusted domain"
-msgstr ""
+msgstr "己信任網域的網域 SID"
 
 msgid "Name of the trusted domain"
-msgstr ""
+msgstr "己信任網域的名稱"
 
 msgid "Range type"
-msgstr ""
+msgstr "範圍類型"
 
 msgid "ID range type, one of ipa-ad-trust-posix, ipa-ad-trust, ipa-local"
-msgstr ""
+msgstr "ID 範圍類型，可選值為 ipa-ad-trust-posix、ipa-ad-trust 或 ipa-local 其中之一"
 
 msgid ""
 "\n"
@@ -8214,16 +8216,16 @@ msgid ""
 msgstr ""
 
 msgid "Delete an ID range."
-msgstr ""
+msgstr "刪除一個 ID 範圍。"
 
 msgid "Search for ranges."
-msgstr ""
+msgstr "搜尋範圍。"
 
 msgid "Modify ID range."
-msgstr ""
+msgstr "修改 ID 範圍。"
 
 msgid "Display information about a range."
-msgstr ""
+msgstr "顯示某區間的相關資訊。"
 
 msgid ""
 "\n"
@@ -8249,48 +8251,70 @@ msgid ""
 " Delete a token:\n"
 "   ipa otptoken-del a93db710-a31a-4639-8647-f15b2c70b78a\n"
 msgstr ""
+"\n"
+"OTP 憑證\n"
+"\n"
+"管理 OTP 憑證。\n"
+"\n"
+"IPA 支援使用 OTP 憑證進行多因素驗證。此\n"
+"程式碼可讓您管理 OTP 憑證。\n"
+"\n"
+"範例：\n"
+"\n"
+" 新增一個憑證：\n"
+"   ipa otptoken-add --type=totp --owner=jdoe --desc=\"我的軟體憑證\"\n"
+"\n"
+" 檢視憑證：\n"
+"   ipa otptoken-show a93db710-a31a-4639-8647-f15b2c70b78a\n"
+"\n"
+" 變更供應商：\n"
+"   ipa otptoken-mod a93db710-a31a-4639-8647-f15b2c70b78a --vendor=\"Red "
+"Hat\"\n"
+"\n"
+" 刪除憑證：\n"
+"   ipa otptoken-del a93db710-a31a-4639-8647-f15b2c70b78a\n"
 
 msgid "Unique ID"
-msgstr ""
+msgstr "唯一識別碼"
 
 msgid "Type of the token"
-msgstr ""
+msgstr "令牌類型"
 
 msgid "Token description (informational only)"
-msgstr ""
+msgstr "令牌說明（僅供資訊）"
 
 msgid "Owner"
-msgstr ""
+msgstr "持有者"
 
 msgid "Assigned user of the token (default: self)"
-msgstr ""
+msgstr "該令牌的指定使用者（預設：自己）"
 
 msgid "Assigned manager of the token (default: self)"
-msgstr ""
+msgstr "該令牌的指定管理員（預設：自己）"
 
 msgid "Disabled"
-msgstr ""
+msgstr "已停用"
 
 msgid "Mark the token as disabled (default: false)"
-msgstr ""
+msgstr "將該令牌標記為已停用（預設值：false）"
 
 msgid "Validity start"
-msgstr ""
+msgstr "有效期起始於"
 
 msgid "First date/time the token can be used"
-msgstr ""
+msgstr "該令牌可首次使用的日期／時間"
 
 msgid "Validity end"
-msgstr ""
+msgstr "有效期結束於"
 
 msgid "Last date/time the token can be used"
-msgstr ""
+msgstr "該令牌可使用的最後日期／時間"
 
 msgid "Vendor"
-msgstr ""
+msgstr "供應商"
 
 msgid "Token vendor name (informational only)"
-msgstr ""
+msgstr "代幣供應商名稱（僅限資訊）"
 
 msgid "Model"
 msgstr ""
@@ -9781,7 +9805,7 @@ msgid "Profile ID"
 msgstr ""
 
 msgid "Certificate Profile to use"
-msgstr ""
+msgstr "要使用的憑證配置檔"
 
 msgid ""
 "\n"
@@ -9840,43 +9864,43 @@ msgid ""
 msgstr ""
 
 msgid "Profile ID for referring to this profile"
-msgstr ""
+msgstr "用於引用此配置檔的配置檔 ID"
 
 msgid "Profile description"
-msgstr ""
+msgstr "配置檔說明"
 
 msgid "Brief description of this profile"
-msgstr ""
+msgstr "此配置檔的簡要說明"
 
 msgid "Store issued certificates"
-msgstr ""
+msgstr "儲存己簽發的憑證"
 
 msgid "Whether to store certs issued using this profile"
-msgstr ""
+msgstr "是否儲存使用此配置檔所簽發的憑證"
 
 msgid "Delete a Certificate Profile."
-msgstr ""
+msgstr "刪除一個憑證配置檔。"
 
 msgid "Search for Certificate Profiles."
-msgstr ""
+msgstr "搜尋憑證配置檔。"
 
 msgid "Import a Certificate Profile."
-msgstr ""
+msgstr "匯入一個憑證設定檔。"
 
 msgid "Filename of a raw profile. The XML format is not supported."
-msgstr ""
+msgstr "原始配置檔的檔案名稱。不支援 XML 格式。"
 
 msgid "Modify Certificate Profile configuration."
-msgstr ""
+msgstr "修改憑證配置檔的組態設定。"
 
 msgid "File containing profile configuration"
-msgstr ""
+msgstr "檔案包含修改憑證配置檔的組態設定"
 
 msgid "Display the properties of a Certificate Profile."
-msgstr ""
+msgstr "顯示一個憑證配置檔的屬性。"
 
 msgid "Write profile configuration to file"
-msgstr ""
+msgstr "將配置檔配置寫入檔案"
 
 msgid ""
 "\n"
@@ -10066,6 +10090,41 @@ msgid ""
 "=======\n"
 "    "
 msgstr ""
+"\n"
+"新增 ID 範圍。\n"
+"\n"
+"    若要新增 ID 範圍，必須指定\n"
+"\n"
+"        --base-id\n"
+"        --range-size\n"
+"\n"
+"    此外\n"
+"\n"
+"        --rid-base\n"
+"        --secondary-rid-base\n"
+"\n"
+"    可用於為本地域新增 ID 範圍，而若要為受信任的 AD 網域新增範圍，則必須指"
+"定\n"
+"\n"
+"        --rid-base\n"
+"        --dom-sid\n"
+"    。\n"
+"\n"
+"=======\n"
+"\n"
+"警告：\n"
+"\n"
+"389-ds 中的 DNA 外掛程式將根據為\n"
+"本地域所設定的範圍來分配 ID。目前 DNA 外掛程式 *無法* 根據\n"
+"根據透過此系列指令設定的本地域範圍來重新配置。\n"
+"\n"
+"必須在 DNA 外掛程式的設定中手動變更\n"
+"新的本地域範圍。具體而言，必須修改 'cn=Posix\n"
+"IDs,cn=Distributed Numeric Assignment Plugin,cn=plugins,cn=config' 的 "
+"dnaNextRange 屬性，\n"
+"使其與新範圍相符。\n"
+"=======\n"
+"    "
 
 msgid ""
 "\n"
@@ -10089,56 +10148,73 @@ msgid ""
 "=======\n"
 "    "
 msgstr ""
+"\n"
+"修改 ID 範圍。\n"
+"\n"
+"=======\n"
+"警告：\n"
+"\n"
+"389-ds 中的 DNA 外掛程式會根據\n"
+"本地網域所設定的範圍來分配 ID。目前，DNA 外掛程式 *無法* 根據\n"
+"透過此系列指令所設定的本地範圍來重新配置自身。\n"
+"\n"
+"必須在 DNA 外掛程式的設定中手動變更\n"
+"新的本地域範圍。具體而言，必須修改 'cn=Posix\n"
+"IDs,cn=Distributed Numeric Assignment Plugin,cn=plugins,cn=config' 的 "
+"dnaNextRange 屬性，\n"
+"使其與新範圍相符。\n"
+"=======\n"
+"    "
 
 msgid "Remove users that can manage this token."
-msgstr ""
+msgstr "移除可管理此令牌的使用者。"
 
 msgid "Two-way trust"
-msgstr ""
+msgstr "雙向信任"
 
 msgid ""
 "Establish bi-directional trust. By default trust is inbound one-way only."
-msgstr ""
+msgstr "建立雙向信任關係。預設情況下，信任關係僅為單向的「傳入」信任。"
 
 msgid "Resolve a host name in DNS. (Deprecated)"
-msgstr ""
+msgstr "在 DNS 中解析主機名稱。（已廢棄）"
 
 msgid "Hostname (FQDN)"
-msgstr ""
+msgstr "主機名稱 (FQDN)"
 
 msgid "Force DNS zone creation even if it will overlap with an existing zone."
-msgstr ""
+msgstr "即使會與現有區域重疊，仍強制建立 DNS 區域。"
 
 msgid ""
 "Force DNS zone creation even if nameserver is not resolvable. (Deprecated)"
-msgstr ""
+msgstr "即使名稱伺服器無法解析，仍強制建立 DNS 區域。（已廢棄）"
 
 msgid "Managed suffixes"
-msgstr ""
+msgstr "己管理的後綴"
 
 msgid "Check connection to remote IPA server."
-msgstr ""
+msgstr "檢查與遠端 IPA 伺服器的連線。"
 
 msgid "Remote server name"
-msgstr ""
+msgstr "遠端伺服器名稱"
 
 msgid "Remote IPA server hostname"
-msgstr ""
+msgstr "遠端 IPA 伺服器主機名稱"
 
 msgid "suffix"
-msgstr ""
+msgstr "後綴"
 
 msgid "Search for servers with these managed suffixes."
-msgstr ""
+msgstr "搜尋具有這些己管理後綴的伺服器。"
 
 msgid "Search for servers without these managed suffixes."
-msgstr ""
+msgstr "搜尋不包含這些己管理後綴的伺服器。"
 
 msgid "Add a manager to the stage user entry"
-msgstr ""
+msgstr "在計劃使用者條目中新增一位管理者"
 
 msgid "Remove a manager to the stage user entry"
-msgstr ""
+msgstr "從計劃使用者條目中移除一位管理者"
 
 msgid ""
 "\n"
@@ -10206,16 +10282,16 @@ msgid ""
 msgstr ""
 
 msgid "Managed LDAP suffix DN"
-msgstr ""
+msgstr "己管理 LDAP 後綴 DN"
 
 msgid "Search for topology suffixes."
-msgstr ""
+msgstr "搜尋拓撲後綴。"
 
 msgid "Add a manager to the user entry"
-msgstr ""
+msgstr "在使用者條目中新增一位管理者"
 
 msgid "Remove a manager to the user entry"
-msgstr ""
+msgstr "從使用者條目中移除一位管理者"
 
 msgid ""
 "\n"
@@ -10340,10 +10416,10 @@ msgstr ""
 
 msgid ""
 "comma-separated list of permissions to grant(read, write, add, delete, all)"
-msgstr ""
+msgstr "以逗號分隔的權限清單（讀取、寫入、新增、刪除、全部）"
 
 msgid "Comma-separated list of attributes"
-msgstr ""
+msgstr "以逗號分隔的屬性清單"
 
 msgid ""
 "\n"
@@ -10435,10 +10511,36 @@ msgid ""
 " Delete a rule:\n"
 "   ipa delegation-del \"managers edit employees' street\"\n"
 msgstr ""
+"\n"
+"群組對群組的授權\n"
+"\n"
+"此權限可實現細粒度的權限委派。存取控制\n"
+"規則（或稱指令，簡稱 ACIs）會授予權限，以執行\n"
+"特定任務，例如新增使用者、修改群組等。\n"
+"\n"
+"「群組對群組的授權」允許某個群組的成員更新\n"
+"另一個群組成員的一組屬性。\n"
+"\n"
+"範例：\n"
+"\n"
+" 新增一則授權規則，允許經理編輯員工的地址：\n"
+"   ipa delegation-add --attrs=street --group=managers --"
+"membergroup=employees\"經理編輯員工資料' street\"\n"
+"\n"
+" 在管理屬性清單時，您必須將所有屬性\n"
+" 納入清單中，包括現有的屬性。將 postalCode 加入清單：\n"
+"   ipa delegation-mod --attrs=street,postalCode --group=managers --"
+"membergroup=employees \"經理編輯員工資料' street\"\n"
+"\n"
+" 顯示已更新的規則：\n"
+"   ipa delegation-show \"經理編輯員工資料' street\"\n"
+"\n"
+" 刪除規則：\n"
+"   ipa delegation-del \"經理編輯員工資料' street\"\n"
 
 msgid ""
 "Comma-separated list of permissions to grant (read, write). Default is write."
-msgstr ""
+msgstr "以逗號分隔的權限清單（讀取、寫入）。預設為寫入。"
 
 msgid ""
 "\n"
@@ -10655,78 +10757,80 @@ msgid ""
 "A list of global forwarders. A custom port can be specified for each "
 "forwarder using a standard format \"IP_ADDRESS port PORT\""
 msgstr ""
+"全域轉發器清單。可針對每個轉發器，使用標準格式 \"IP_ADDRESS port PORT\" 指定"
+"自訂埠號"
 
 msgid "An interval between regular polls of the name server for new DNS zones"
-msgstr ""
+msgstr "針對新 DNS 區域，定期查詢名稱伺服器之間的間隔時間"
 
 msgid "DNS class"
-msgstr ""
+msgstr "DNS類"
 
 msgid "Comma-separated list of raw A records"
-msgstr ""
+msgstr "以逗號分隔的原始 A 記錄清單"
 
 msgid "Comma-separated list of raw AAAA records"
-msgstr ""
+msgstr "以逗號分隔的原始 AAAA 記錄清單"
 
 msgid "Comma-separated list of raw A6 records"
-msgstr ""
+msgstr "以逗號分隔的原始 A6 記錄清單"
 
 msgid "Comma-separated list of raw AFSDB records"
-msgstr ""
+msgstr "以逗號分隔的原始 AFSDB 記錄清單"
 
 msgid "Comma-separated list of raw APL records"
-msgstr ""
+msgstr "以逗號分隔的原始 APL 記錄清單"
 
 msgid "Comma-separated list of raw CERT records"
-msgstr ""
+msgstr "以逗號分隔的原始 CERT 記錄清單"
 
 msgid "Comma-separated list of raw CNAME records"
-msgstr ""
+msgstr "以逗號分隔的原始 CNAME 記錄清單"
 
 msgid "Comma-separated list of raw DHCID records"
-msgstr ""
+msgstr "以逗號分隔的原始 DHCID 記錄清單"
 
 msgid "Comma-separated list of raw DLV records"
-msgstr ""
+msgstr "以逗號分隔的原始 DLV 記錄清單"
 
 msgid "Comma-separated list of raw DNAME records"
-msgstr ""
+msgstr "以逗號分隔的原始 DNAME 記錄清單"
 
 msgid "Comma-separated list of raw DNSKEY records"
-msgstr ""
+msgstr "以逗號分隔的原始 DNSKEY 記錄清單"
 
 msgid "Comma-separated list of raw DS records"
-msgstr ""
+msgstr "以逗號分隔的原始 DS 記錄清單"
 
 msgid "Comma-separated list of raw HIP records"
-msgstr ""
+msgstr "以逗號分隔的原始 HIP 記錄清單"
 
 msgid "Comma-separated list of raw IPSECKEY records"
-msgstr ""
+msgstr "以逗號分隔的原始 IPSECKEY 記錄清單"
 
 msgid "Comma-separated list of raw KEY records"
-msgstr ""
+msgstr "以逗號分隔的原始 KEY 記錄清單"
 
 msgid "KEY Flags"
-msgstr ""
+msgstr "KEY 標記"
 
 msgid "KEY Protocol"
-msgstr ""
+msgstr "KEY 協議"
 
 msgid "Protocol"
-msgstr ""
+msgstr "協議"
 
 msgid "KEY Algorithm"
-msgstr ""
+msgstr "KEY 演算法"
 
 msgid "KEY Public Key"
-msgstr ""
+msgstr "KEY 公鑰"
 
 msgid "Public Key"
-msgstr ""
+msgstr "公鑰"
 
 msgid "Comma-separated list of raw KX records"
-msgstr ""
+msgstr "以逗號分隔的原始 KX 記錄清單"
 
 msgid "Comma-separated list of raw LOC records"
 msgstr "以逗號分隔的原始 LOC 記錄清單"
@@ -10928,7 +11032,7 @@ msgid ""
 msgstr ""
 
 msgid "Consume an entitlement."
-msgstr ""
+msgstr "顯示目前權益。"
 
 msgid "Quantity"
 msgstr "數量"
@@ -12331,202 +12435,202 @@ msgstr "無法以互動方式取得 %(name)s"
 
 #, python-format
 msgid "Command '%(name)s' has been deprecated"
-msgstr ""
+msgstr "指令 '%(name)s' 已廢棄使用"
 
 #, python-format
 msgid "Domain '%(domain)s' is not a root domain for forest '%(forest)s'"
-msgstr ""
+msgstr "網域「%(domain)s」並非樹系「%(forest)s」的根網域"
 
 #, python-format
 msgid "%(reason)s"
-msgstr ""
+msgstr "%(reason)s"
 
 msgid "This entry already exists"
-msgstr ""
+msgstr "此條目已存在"
 
 msgid "You must enroll a host in order to create a host service"
-msgstr ""
+msgstr "您必須先註冊一台主機，才能建立主機服務"
 
 #, python-format
 msgid ""
 "Service principal is not of the form: service/fully-qualified host name: "
 "%(reason)s"
-msgstr ""
+msgstr "服務主體不符合以下格式：服務名稱/完全限定主機名稱：%(reason)s"
 
 msgid ""
 "The realm for the principal does not match the realm for this IPA server"
-msgstr ""
+msgstr "主體的領域與此 IPA 伺服器的領域不符合"
 
 msgid "This command requires root access"
-msgstr ""
+msgstr "此指令需要 root 權限"
 
 msgid "This is already a posix group"
-msgstr ""
+msgstr "這已經是一個 posix 群組了"
 
 #, python-format
 msgid "Principal is not of the form user@REALM: '%(principal)s'"
-msgstr ""
+msgstr "主體並非 user@REALM 這種形式: '%(principal)s'"
 
 msgid "This entry is already enabled"
-msgstr ""
+msgstr "此條目已啟用"
 
 msgid "This entry is already disabled"
-msgstr ""
+msgstr "此條目已停用"
 
 msgid "This entry cannot be enabled or disabled"
-msgstr ""
+msgstr "此條目無法啟用或停用"
 
 msgid "This entry is not a member"
-msgstr ""
+msgstr "此條目並非成員"
 
 msgid "A group may not be a member of itself"
-msgstr ""
+msgstr "一個群組不能是其自身的成員"
 
 msgid "This entry is already a member"
-msgstr ""
+msgstr "此條目已是成員"
 
 #, python-format
 msgid "Base64 decoding failed: %(reason)s"
-msgstr ""
+msgstr "Base64 解碼失敗：%(reason)s"
 
 msgid "A group may not be added as a member of itself"
-msgstr ""
+msgstr "一個群組不得被新增為其自身的成員"
 
 msgid "The default users group cannot be removed"
-msgstr ""
+msgstr "無法移除預設的使用者群組"
 
 msgid "Deleting a managed group is not allowed. It must be detached first."
-msgstr ""
+msgstr "不允許刪除己管理群組。必須先將其解除關聯。"
 
 msgid "A managed group cannot have a password policy."
-msgstr ""
+msgstr "己管理群組無法設定密碼原則。"
 
 #, python-format
 msgid "'%(entry)s' doesn't have a certificate."
-msgstr ""
+msgstr "'%(entry)s' 沒有憑證。"
 
 #, python-format
 msgid "Unable to create private group. A group '%(group)s' already exists."
-msgstr ""
+msgstr "無法建立私人群組。群組 '%(group)s' 已存在。"
 
 #, python-format
 msgid ""
 "A problem was encountered when verifying that all members were %(verb)s: "
 "%(exc)s"
-msgstr ""
+msgstr "在驗證所有成員是否皆為 %(verb)s 時發生問題：%(exc)s"
 
 #, python-format
 msgid "%(attr)s does not contain '%(value)s'"
-msgstr ""
+msgstr "%(attr)s 未包含 '%(value)s'"
 
 #, python-format
 msgid ""
 "The search criteria was not specific enough. Expected 1 and found %(found)d."
-msgstr ""
+msgstr "搜尋條件不夠具體。預期結果為 1，實際找到 %(found)d 筆。"
 
 msgid "This group already allows external members"
-msgstr ""
+msgstr "此群組已允許外部成員加入"
 
 msgid "This group cannot be posix because it is external"
-msgstr ""
+msgstr "由於此群組是外部的，因此不可能是 posix 群組"
 
 msgid "This is already a posix group and cannot be converted to external one"
-msgstr ""
+msgstr "這已經是一個 posix 群組，無法轉換為外部群組"
 
 #, python-format
 msgid "Server removal aborted: %(reason)s."
-msgstr ""
+msgstr "伺服器移除作業已中止：%(reason)s。"
 
 #, python-format
 msgid "%(operation)s is not supported for %(principal_type)s principals"
-msgstr ""
+msgstr "%(operation)s 不支持於 %(principal_type)s 主體"
 
 #, python-format
 msgid "Request failed with status %(status)s: %(reason)s"
-msgstr ""
+msgstr "請求失敗，狀態為 %(status)s：%(reason)s"
 
 #, python-format
 msgid ""
 "Mapping ruleset \"%(ruleset)s\" has more than one rule for the %(helper)s "
 "helper"
-msgstr ""
+msgstr "映射規則集 \"%(ruleset)s\"針對 %(helper)s 輔助函式包含多條規則"
 
 #, python-format
 msgid "'%(attr)s' already contains one or more values"
-msgstr ""
+msgstr "'%(attr)s' 已經包含一個或多個值"
 
 #, python-format
 msgid "no command nor help topic '%(topic)s'"
-msgstr ""
+msgstr "沒有名為 '%(topic)s' 的指令或說明主題"
 
 msgid "change collided with another change"
-msgstr ""
+msgstr "一項變動與另一項變動發生了衝突"
 
 msgid "no modifications to be performed"
-msgstr ""
+msgstr "無需進行任何修改"
 
 #, python-format
 msgid "%(desc)s: %(info)s"
-msgstr ""
+msgstr "%(desc)s: %(info)s"
 
 msgid "limits exceeded for this query"
-msgstr ""
+msgstr "此查詢已超過限制"
 
 #, python-format
 msgid "%(info)s"
-msgstr ""
+msgstr "%(info)s"
 
 msgid "modifying primary key is not allowed"
-msgstr ""
+msgstr "不允許修改主鍵"
 
 #, python-format
 msgid "%(attr)s: Only one value allowed."
-msgstr ""
+msgstr "%(attr)s：僅允許一個值。"
 
 #, python-format
 msgid "%(attr)s: Invalid syntax."
-msgstr ""
+msgstr "%(attr)s：語法錯誤。"
 
 #, python-format
 msgid "Bad search filter %(info)s"
-msgstr ""
+msgstr "不正確搜尋篩選條件 %(info)s"
 
 msgid "Not allowed on non-leaf entry"
-msgstr ""
+msgstr "不允許在非葉條目上進行"
 
 msgid "LDAP timeout"
-msgstr ""
+msgstr "LDAP 超時"
 
 #, python-format
 msgid "%(task)s LDAP task timeout, Task DN: '%(task_dn)s'"
-msgstr ""
+msgstr "%(task)s LDAP 任務超時，任務 DN：'%(task_dn)s'"
 
 msgid "Configured time limit exceeded"
-msgstr ""
+msgstr "超過設定的時間限制"
 
 msgid "Configured size limit exceeded"
-msgstr ""
+msgstr "超過設定的大小限制"
 
 msgid "Configured administrative server limit exceeded"
-msgstr ""
+msgstr "已超過設定的管理伺服器上限"
 
 #, python-format
 msgid "Certificate operation cannot be completed: %(error)s"
-msgstr ""
+msgstr "無法完成憑證操作：%(error)s"
 
 #, python-format
 msgid "Certificate format error: %(error)s"
-msgstr ""
+msgstr "憑證格式錯誤：%(error)s"
 
 msgid "Already registered"
-msgstr ""
+msgstr "己經進行註冊"
 
 msgid "Not registered yet"
-msgstr ""
+msgstr "尚未進行註冊"
 
 #, python-format
 msgid "%(key)s cannot be deleted because %(label)s %(dependent)s requires it"
-msgstr ""
+msgstr "無法刪除 %(key)s，因為 %(label)s %(dependent)s 需要它"
 
 #, python-format
 msgid ""
@@ -12991,220 +13095,232 @@ msgid "Enter %(label)s again to verify: "
 msgstr ""
 
 msgid "Passwords do not match!"
-msgstr ""
+msgstr "密碼不符合！"
 
 msgid "No matching entries found"
-msgstr ""
+msgstr "未找到相符的項目"
 
 msgid "Topic or Command"
-msgstr ""
+msgstr "主題或指令"
 
 msgid "The topic or command name."
-msgstr ""
+msgstr "主題或指令名稱。"
 
 msgid "Topic commands:"
-msgstr ""
+msgstr "主題指令："
 
 msgid "To get command help, use:"
-msgstr ""
+msgstr "若要查看指令說明，請使用："
 
 msgid "  ipa <command> --help"
-msgstr ""
+msgstr "  ipa <指令> --help"
 
 msgid "Command name"
-msgstr ""
+msgstr "指令名稱"
 
 msgid "Positional arguments"
-msgstr ""
+msgstr "位置參數"
 
 #, python-format
 msgid "Same as --%s"
-msgstr ""
+msgstr "與 --%s 相同"
 
 msgid "Deprecated options"
-msgstr ""
+msgstr "已廢棄選項"
 
 msgid "No file to read"
-msgstr ""
+msgstr "無檔案可讀取"
 
 msgid "Results are truncated, try a more specific search"
-msgstr ""
+msgstr "搜尋結果已截斷，請嘗試進行更具體的搜尋"
 
 #, python-format
 msgid "Unknown option: %(option)s"
-msgstr ""
+msgstr "未知選項: %(option)s"
 
 msgid "Client version. Used to determine if server will accept request."
-msgstr ""
+msgstr "客戶端版本。用於判斷伺服器是否會接受該請求。"
 
 msgid "any of the configured servers"
-msgstr ""
+msgstr "任何已設定的伺服器"
 
 msgid "Exceeded number of tries to forward a request."
-msgstr ""
+msgstr "轉發請求的嘗試次數已超過上限。"
 
 #, python-format
 msgid "Retrieving CA cert chain failed: %s"
-msgstr ""
+msgstr "檢索 CA 憑證鏈無法取得：%s"
 
 #, python-format
 msgid "request failed with HTTP status %d"
-msgstr ""
+msgstr "請求失敗 HTTP 狀態碼為 %d"
 
 #, python-format
 msgid "Retrieving CA status failed: %s"
-msgstr ""
+msgstr "檢索 CA 狀態失敗：%s"
 
 #, python-format
 msgid "Retrieving CA status failed with status %d"
-msgstr ""
+msgstr "檢索 CA 狀態失敗，狀態代碼為 %d"
 
 #, python-format
 msgid "objectclass %s not found"
-msgstr ""
+msgstr "物件類別 %s 找不到"
 
 #, python-format
 msgid "Replication agreement for %(hostname)s not found"
-msgstr ""
+msgstr "找不到 %(hostname)s 的複製協定"
 
 #, python-format
 msgid "Unable to communicate with CMS (status %d)"
-msgstr ""
+msgstr "無法與 CMS 建立連線（狀態 %d）"
 
 msgid "Failed to authenticate to CA REST API"
-msgstr ""
+msgstr "無法對 CA REST API 進行身份驗證"
 
 msgid "delegation"
-msgstr ""
+msgstr "授權"
 
 msgid "delegations"
-msgstr ""
+msgstr "授權"
 
 msgid "Delegations"
-msgstr ""
+msgstr "授權"
 
 msgid "Delegation"
-msgstr ""
+msgstr "授權"
 
 msgid "ACI"
-msgstr ""
+msgstr "ACI"
 
 #, python-format
 msgid "Added delegation \"%(value)s\""
-msgstr ""
+msgstr "己新增授權 \"%(value)s\""
 
 #, python-format
 msgid "Deleted delegation \"%(value)s\""
-msgstr ""
+msgstr "已刪除授權 \"%(value)s\""
 
 #, python-format
 msgid "Modified delegation \"%(value)s\""
-msgstr ""
+msgstr "己修改授權 \"%(value)s\""
 
 #, python-format
 msgid "%(count)d delegation matched"
 msgid_plural "%(count)d delegations matched"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%(count)d 個授權符合條件"
 
 msgid ""
 "\n"
 "DNS server configuration\n"
 msgstr ""
+"\n"
+"DNS 伺服器組態設定\n"
 
 msgid ""
 "\n"
 "Manipulate DNS server configuration\n"
 msgstr ""
+"\n"
+"變更 DNS 伺服器組態設定\n"
 
 msgid ""
 "\n"
 "  Show configuration of a specific DNS server:\n"
 "    ipa dnsserver-show\n"
 msgstr ""
+"\n"
+"  顯示特定 DNS 伺服器的組態設定:\n"
+"    ipa dnsserver-show\n"
 
 msgid ""
 "\n"
 "  Update configuration of a specific DNS server:\n"
 "    ipa dnsserver-mod\n"
 msgstr ""
+"\n"
+"  更新特定 DNS 伺服器的組態設定:\n"
+"    ipa dnsserver-mod\n"
 
 msgid "DNS server"
-msgstr ""
+msgstr "DNS 伺服器"
 
 msgid "DNS servers"
-msgstr ""
+msgstr "DNS 伺服器"
 
 msgid "DNS Servers"
-msgstr ""
+msgstr "DNS 伺服器"
 
 msgid "DNS Server"
-msgstr ""
+msgstr "DNS 伺服器"
 
 msgid "DNS Server name"
-msgstr ""
+msgstr "DNS 伺服器名稱"
 
 msgid "SOA mname override"
-msgstr ""
+msgstr "SOA mname 覆寫"
 
 msgid "SOA mname (authoritative server) override"
-msgstr ""
+msgstr "SOA mname（權威伺服器）覆寫"
 
 msgid "Forwarders"
-msgstr ""
+msgstr "轉發器"
 
 msgid ""
 "Per-server forwarders. A custom port can be specified for each forwarder "
 "using a standard format \"IP_ADDRESS port PORT\""
 msgstr ""
+"Per-server 的轉發器。可針對每個轉發器，使用標準格式「IP_ADDRESS port PORT」指"
+"定自訂埠號"
 
 msgid ""
 "Per-server conditional forwarding policy. Set to \"none\" to disable "
 "forwarding to global forwarder for this zone. In that case, conditional zone "
 "forwarders are disregarded."
 msgstr ""
+"Per-server 的條件轉發政策。若設定為「none」，將停用此區域轉發至全域轉發器的功"
+"能。在此情況下，條件區域轉發器將不予考慮。"
 
 msgid "DNS is not configured"
-msgstr ""
+msgstr "DNS 尚未進行設定"
 
 msgid "Modify DNS server configuration"
-msgstr ""
+msgstr "修改 DNS 伺服器組態設定"
 
 #, python-format
 msgid "Modified DNS server \"%(value)s\""
-msgstr ""
+msgstr "已修改的 DNS 伺服器 \"%(value)s\""
 
 msgid "Search for DNS servers."
-msgstr ""
+msgstr "搜尋 DNS 伺服器。"
 
 #, python-format
 msgid "%(count)d DNS server matched"
 msgid_plural "%(count)d DNS servers matched"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%(count)d 個 DNS 伺服器符合條件"
 
 msgid "IPA DNS Server is not installed"
-msgstr ""
+msgstr "IPA DNS 伺服器未安裝"
 
 msgid "Display configuration of a DNS server."
-msgstr ""
+msgstr "顯示 DNS 伺服器的組態設定。"
 
 msgid "Add a new DNS server."
-msgstr ""
+msgstr "新增一個 DNS 伺服器。"
 
 #, python-format
 msgid "Added new DNS server \"%(value)s\""
-msgstr ""
+msgstr "已新增 DNS 伺服器 \"%(value)s\""
 
 msgid "Delete a DNS server"
-msgstr ""
+msgstr "刪除 DNS 伺服器"
 
 #, python-format
 msgid "Deleted DNS server \"%(value)s\""
-msgstr ""
+msgstr "已刪除 DNS 伺服器 \"%(value)s\""
 
 msgid "Host-based access control commands"
-msgstr ""
+msgstr "基於主機的存取控制指令"
 
 msgid ""
 "\n"
@@ -13229,111 +13345,129 @@ msgid ""
 "   ipa hbacsvc-del tftp\n"
 "\n"
 msgstr ""
+"\n"
+"HBAC 服務\n"
+"\n"
+"HBAC 可控制存取權限的 PAM 服務。此處使用的名稱\n"
+"必須與 PAM 正在評估的服務名稱相符。\n"
+"\n"
+"範例：\n"
+"\n"
+" 新增一個 HBAC 服務：\n"
+"   ipa hbacsvc-add tftp\n"
+"\n"
+" 修改現有的 HBAC 服務：\n"
+"   ipa hbacsvc-mod --desc=\"TFTP 服務\" tftp\n"
+"\n"
+" 搜尋 HBAC 服務。此範例將回傳兩項結果，分別是 FTP\n"
+" 服務與新新增的 tftp 服務：\n"
+"   ipa hbacsvc-find ftp\n"
+"\n"
+" 刪除 HBAC 服務：\n"
+"   ipa hbacsvc-del tftp\n"
+"\n"
 
 msgid "HBAC services"
-msgstr ""
+msgstr "HBAC 服務"
 
 msgid "HBAC Services"
-msgstr ""
+msgstr "HBAC 服務"
 
 msgid "HBAC Service"
-msgstr ""
+msgstr "HBAC 服務"
 
 #, python-format
 msgid "Added HBAC service \"%(value)s\""
-msgstr ""
+msgstr "己新增 HBAC 服務 \"%(value)s\""
 
 #, python-format
 msgid "Deleted HBAC service \"%(value)s\""
-msgstr ""
+msgstr "已刪除 HBAC 服務 \"%(value)s\""
 
 #, python-format
 msgid "Modified HBAC service \"%(value)s\""
-msgstr ""
+msgstr "己修改 HBAC 服務 \"%(value)s\""
 
 #, python-format
 msgid "%(count)d HBAC service matched"
 msgid_plural "%(count)d HBAC services matched"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%(count)d 項符合條件的 HBAC 服務"
 
 msgid "HBAC service group"
-msgstr ""
+msgstr "HBAC 服務群組"
 
 msgid "HBAC service groups"
-msgstr ""
+msgstr "HBAC 服務群組"
 
 msgid "HBAC Service Groups"
-msgstr ""
+msgstr "HBAC 服務群組"
 
 msgid "HBAC Service Group"
-msgstr ""
+msgstr "HBAC 服務群組"
 
 #, python-format
 msgid "Added HBAC service group \"%(value)s\""
-msgstr ""
+msgstr "己新增 HBAC 服務群組 \"%(value)s\""
 
 #, python-format
 msgid "Deleted HBAC service group \"%(value)s\""
-msgstr ""
+msgstr "已刪除 HBAC 服務群組 \"%(value)s\""
 
 #, python-format
 msgid "Modified HBAC service group \"%(value)s\""
-msgstr ""
+msgstr "己修改 HBAC 服務群組 \"%(value)s\""
 
 #, python-format
 msgid "%(count)d HBAC service group matched"
 msgid_plural "%(count)d HBAC service groups matched"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%(count)d 個 HBAC 服務群組符合條件"
 
 msgid "netgroups"
-msgstr ""
+msgstr "網路群組"
 
 msgid "Netgroups"
-msgstr ""
+msgstr "網路群組"
 
 msgid "Netgroup"
-msgstr ""
+msgstr "網路群組"
 
 #, python-format
 msgid "Added netgroup \"%(value)s\""
-msgstr ""
+msgstr "己新增網路群組 \"%(value)s\""
 
 #, python-format
 msgid ""
 "hostgroup with name \"%s\" already exists. Hostgroups and netgroups share a "
 "common namespace"
-msgstr ""
+msgstr "名稱為 \"%s\" 的主機群組已存在。主機群組與網路群組共用同一個命名空間"
 
 #, python-format
 msgid "Deleted netgroup \"%(value)s\""
-msgstr ""
+msgstr "已刪除網路群組 \"%(value)s\""
 
 #, python-format
 msgid "Modified netgroup \"%(value)s\""
-msgstr ""
+msgstr "己修改網路群組 \"%(value)s\""
 
 msgid "user category cannot be set to 'all' while there are allowed users"
-msgstr ""
+msgstr "只要存在已授權的使用者，使用者類別便無法設定為「全部」"
 
 msgid "host category cannot be set to 'all' while there are allowed hosts"
-msgstr ""
+msgstr "只要存在已允許的主機，就無法將主機類別設定為「全部」"
 
 #, python-format
 msgid "%(count)d netgroup matched"
 msgid_plural "%(count)d netgroups matched"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%(count)d 個符合條件的網組"
 
 msgid "One time password commands"
-msgstr ""
+msgstr "一次性密碼指令"
 
 msgid "OTP configuration options"
-msgstr ""
+msgstr "OTP 組態設定選項"
 
 msgid "OTP Configuration"
-msgstr ""
+msgstr "OTP 組態設定"
 
 msgid ""
 "\n"
@@ -13355,37 +13489,58 @@ msgid ""
 "\n"
 "https://www.freeipa.org/page/V4/Kerberos_PKINIT\n"
 msgstr ""
+"\n"
+"Kerberos PKINIT 功能狀態報告工具。\n"
+"\n"
+"報告哪些 IPA 主伺服器已啟用或停用 Kerberos PKINIT\n"
+"\n"
+"範例：\n"
+" 列出所有主伺服器的 PKINIT 狀態：\n"
+"   ipa pkinit-status\n"
+"\n"
+" 檢查 `ipa.example.com` 上的 PKINIT 狀態：\n"
+"   ipa pkinit-status --server ipa.example.com\n"
+"\n"
+" 列出所有 PKINIT 已停用的 IPA 主伺服器：\n"
+"   ipa pkinit-status --status='disabled'\n"
+"\n"
+"有關 PKINIT 支援的更多資訊，請參閱：\n"
+"\n"
+"https://www.freeipa.org/page/V4/Kerberos_PKINIT\n"
 
 msgid "pkinit"
-msgstr ""
+msgstr "pkinit"
 
 msgid "PKINIT"
-msgstr ""
+msgstr "PKINIT"
 
 msgid "PKINIT status"
-msgstr ""
+msgstr "PKINIT 狀態"
 
 msgid "Whether PKINIT is enabled or disabled"
-msgstr ""
+msgstr "PKINIT 是否已啟用或停用"
 
 msgid "Report PKINIT status on the IPA masters"
-msgstr ""
+msgstr "在 IPA 主伺服器上回報 PKINIT 狀態"
 
 #, python-format
 msgid "%(count)s server matched"
 msgid_plural "%(count)s servers matched"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "有 %(count)s 台伺服器符合條件"
 
 msgid ""
 "\n"
 "RADIUS Proxy Servers\n"
 msgstr ""
+"\n"
+"RADIUS 代理伺服器\n"
 
 msgid ""
 "\n"
 "Manage RADIUS Proxy Servers.\n"
 msgstr ""
+"\n"
+"管理 RADIUS代理伺服器.\n"
 
 msgid ""
 "\n"
@@ -13393,105 +13548,122 @@ msgid ""
 "authentications. This permits a great deal of flexibility when\n"
 "integrating with third-party authentication services.\n"
 msgstr ""
+"\n"
+"IPA 支援在 krb5 OTP\n"
+"驗證中使用外部 RADIUS 代理伺服器。這在\n"
+"與第三方驗證服務整合時，提供了極大的靈活性。\n"
 
 msgid ""
 "\n"
 " Add a new server:\n"
 "   ipa radiusproxy-add MyRADIUS --server=radius.example.com:1812\n"
 msgstr ""
+"\n"
+" 新增伺服器：\n"
+"   ipa radiusproxy-add MyRADIUS --server=radius.example.com:1812\n"
 
 msgid ""
 "\n"
 " Find all servers whose entries include the string \"example.com\":\n"
 "   ipa radiusproxy-find example.com\n"
 msgstr ""
+"\n"
+" 找出所有條目中包含字串「example.com」的伺服器：\n"
+"   ipa radiusproxy-find example.com\n"
 
 msgid ""
 "\n"
 " Examine the configuration:\n"
 "   ipa radiusproxy-show MyRADIUS\n"
 msgstr ""
+"\n"
+" 檢視組態設定：\n"
+"   ipa radiusproxy-show MyRADIUS\n"
 
 msgid ""
 "\n"
 " Change the secret:\n"
 "   ipa radiusproxy-mod MyRADIUS --secret\n"
 msgstr ""
+"\n"
+" 變更密鑰：\n"
+"   ipa radiusproxy-mod MyRADIUS --secret\n"
 
 msgid ""
 "\n"
 " Delete a configuration:\n"
 "   ipa radiusproxy-del MyRADIUS\n"
 msgstr ""
+"\n"
+" 刪除組態設定：\n"
+"   ipa radiusproxy-del MyRADIUS\n"
 
 msgid "invalid attribute name"
-msgstr ""
+msgstr "無效屬性名稱"
 
 msgid "invalid port number"
-msgstr ""
+msgstr "無效的通訊埠號"
 
 msgid "RADIUS proxy server"
-msgstr ""
+msgstr "RADIUS 代理伺服器"
 
 msgid "RADIUS proxy servers"
-msgstr ""
+msgstr "RADIUS 代理伺服器"
 
 msgid "RADIUS Servers"
-msgstr ""
+msgstr "RADIUS 伺服器"
 
 msgid "RADIUS Server"
-msgstr ""
+msgstr "RADIUS 伺服器"
 
 #, python-format
 msgid "Added RADIUS proxy server \"%(value)s\""
-msgstr ""
+msgstr "已新增 RADIUS 代理伺服器 \"%(value)s\""
 
 #, python-format
 msgid "Deleted RADIUS proxy server \"%(value)s\""
-msgstr ""
+msgstr "已刪除 RADIUS 代理伺服器 \"%(value)s\""
 
 #, python-format
 msgid "Modified RADIUS proxy server \"%(value)s\""
-msgstr ""
+msgstr "已修改的 RADIUS 代理伺服器 \"%(value)s\""
 
 #, python-format
 msgid "%(count)d RADIUS proxy server matched"
 msgid_plural "%(count)d RADIUS proxy servers matched"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%(count)d 個 RADIUS 代理伺服器符合條件"
 
 msgid "self service permission"
-msgstr ""
+msgstr "自助服務權限"
 
 msgid "self service permissions"
-msgstr ""
+msgstr "自助服務權限"
 
 msgid "Self Service Permissions"
-msgstr ""
+msgstr "自助服務權限"
 
 msgid "Self Service Permission"
-msgstr ""
+msgstr "自助服務權限"
 
 #, python-format
 msgid "Added selfservice \"%(value)s\""
-msgstr ""
+msgstr "新增自助服務\"%(value)s\""
 
 #, python-format
 msgid "Deleted selfservice \"%(value)s\""
-msgstr ""
+msgstr "已刪除自助服務 \"%(value)s\""
 
 #, python-format
 msgid "Modified selfservice \"%(value)s\""
-msgstr ""
+msgstr "己修改自助服務 \"%(value)s\""
 
 #, python-format
 msgid "%(count)d selfservice matched"
 msgid_plural "%(count)d selfservices matched"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%(count)d 項自助服務符合條件"
 
 msgid "commands for controlling sudo configuration"
-msgstr ""
+msgstr "用於控制 sudo 設定的指令"
 
 msgid ""
 "\n"
@@ -13519,28 +13691,27 @@ msgid ""
 msgstr ""
 
 msgid "sudo command group"
-msgstr ""
+msgstr "sudo 指令群組"
 
 msgid "sudo command groups"
-msgstr ""
+msgstr "sudo 指令群組"
 
 #, python-format
 msgid "Added Sudo Command Group \"%(value)s\""
-msgstr ""
+msgstr "新增 Sudo 命令群組 \"%(value)s\""
 
 #, python-format
 msgid "Deleted Sudo Command Group \"%(value)s\""
-msgstr ""
+msgstr "已刪除 Sudo 指令群組 \"%(value)s\""
 
 #, python-format
 msgid "Modified Sudo Command Group \"%(value)s\""
-msgstr ""
+msgstr "己修改 Sudo 指令群組 \"%(value)s\""
 
 #, python-format
 msgid "%(count)d Sudo Command Group matched"
 msgid_plural "%(count)d Sudo Command Groups matched"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%(count)d 個 Sudo 命令群組符合條件"
 
 msgid ""
 "\n"
@@ -13601,40 +13772,50 @@ msgid ""
 msgstr ""
 
 msgid "Describe currently authenticated identity."
-msgstr ""
+msgstr "請描述目前已驗證的身分。"
 
 msgid "Object class name"
-msgstr ""
+msgstr "物件類别名稱"
 
 msgid "Function to get details"
-msgstr ""
+msgstr "取得詳細資訊的功能"
 
+#, fuzzy
 msgid "Arguments to details function"
-msgstr ""
+msgstr "details 函式的參數"
 
 msgid "Cannot query Directory Manager with API"
-msgstr ""
+msgstr "無法透過 API 查詢目錄管理員"
 
 msgid ""
 "\n"
 "IPA server roles\n"
 msgstr ""
+"\n"
+"IPA 伺服器角色\n"
 
 msgid ""
 "\n"
 "Get status of roles (DNS server, CA, etc.) provided by IPA masters.\n"
 msgstr ""
+"\n"
+"取得由 IPA 主要伺服器提供的角色（DNS 伺服器、CA 等）的狀態。\n"
 
 msgid ""
 "\n"
 "The status of a role is either enabled, configured, or absent.\n"
 msgstr ""
+"\n"
+"角色的狀態可分為「已啟用」、「已設定」或「不存在」。\n"
 
 msgid ""
 "\n"
 "  Show status of 'DNS server' role on a server:\n"
 "    ipa server-role-show ipa.example.com \"DNS server\"\n"
 msgstr ""
+"\n"
+"  在伺服器上顯示「DNS 伺服器」角色的狀態：\n"
+"    ipa server-role-show ipa.example.com \"DNS 伺服器\"\n"
 
 msgid ""
 "\n"
@@ -13642,135 +13823,144 @@ msgid ""
 "    ipa server-role-find --server ipa.example.com --role=\"AD trust "
 "controller\"\n"
 msgstr ""
+"\n"
+"  顯示伺服器上所有包含「AD」的角色狀態：\n"
+"    ipa server-role-find --server ipa.example.com --role=\"AD 信任控制器\"\n"
 
 msgid ""
 "\n"
 "  Show status of all configured roles on a server:\n"
 "    ipa server-role-find ipa.example.com\n"
 msgstr ""
+"\n"
+"  顯示伺服器上所有已設定角色的狀態：\n"
+"    ipa server-role-find ipa.example.com\n"
 
 msgid ""
 "\n"
 "  Show implicit IPA master role:\n"
 "    ipa server-role-find --include-master\n"
 msgstr ""
+"\n"
+"  顯示隱含的 IPA 主伺服器角色：\n"
+"    ipa server-role-find --include-master\n"
 
 msgid "server role"
-msgstr ""
+msgstr "伺服器角色"
 
 msgid "server roles"
-msgstr ""
+msgstr "伺服器角色"
 
 msgid "IPA Server Roles"
-msgstr ""
+msgstr "IPA 伺服器角色"
 
 msgid "IPA Server Role"
-msgstr ""
+msgstr "IPA 伺服器角色"
 
 msgid "IPA server role name"
-msgstr ""
+msgstr "IPA 伺服器角色名稱"
 
 msgid "Role status"
-msgstr ""
+msgstr "角色狀態"
 
 msgid "Status of the role"
-msgstr ""
+msgstr "角色狀態"
 
 msgid "Show role status on a server"
-msgstr ""
+msgstr "在伺服器上顯示角色狀態"
 
 msgid "Find a server role on a server(s)"
-msgstr ""
+msgstr "在伺服器上尋找伺服器角色"
 
 #, python-format
 msgid "%(count)s server role matched"
 msgid_plural "%(count)s server roles matched"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%(count)s 個伺服器角色符合條件"
 
 msgid "Include IPA master entries"
-msgstr ""
+msgstr "包含 IPA 主條目"
 
 msgid "roles"
-msgstr ""
+msgstr "角色"
 
 msgid "IPA role name"
-msgstr ""
+msgstr "IPA 角色名稱"
 
 msgid "A list of ACI values"
-msgstr ""
+msgstr "ACI 數值一覽表"
 
 msgid "type, filter, subtree and targetgroup are mutually exclusive"
-msgstr ""
+msgstr "類型、篩選、子樹 和 目標群組 彼此互斥"
 
 msgid "ACI prefix is required"
-msgstr ""
+msgstr "必須包含 ACI 前綴"
 
 msgid ""
 "at least one of: type, filter, subtree, targetgroup, attrs or memberof are "
 "required"
-msgstr ""
+msgstr "必須至少包含以下其中一項：類型、篩選、子樹、目標群組、attrs 或 隸屬於"
 
 msgid "filter and memberof are mutually exclusive"
-msgstr ""
+msgstr "篩選與隸屬於是互斥的"
 
 msgid "group, permission and self are mutually exclusive"
-msgstr ""
+msgstr "「群組」、「權限」與「自身」是互斥的"
 
 msgid "One of group, permission or self is required"
-msgstr ""
+msgstr "必須選擇「群組」、「權限」或「自己」其中一項"
 
 #, python-format
 msgid "Group '%s' does not exist"
-msgstr ""
+msgstr "群組 \"%s\" 不存在"
 
 msgid "empty filter"
-msgstr ""
+msgstr "清空篩選條件"
 
 #, python-format
 msgid "Syntax Error: %(error)s"
-msgstr ""
+msgstr "語法錯誤：%(error)s"
 
 #, python-format
 msgid "invalid DN (%s)"
-msgstr ""
+msgstr "無效的 DN (%s)"
 
 #, python-format
 msgid "ACI with name \"%s\" not found"
-msgstr ""
+msgstr "找不到名稱為 \"%s\" 的 ACI"
 
 msgid "ACI object."
-msgstr ""
+msgstr "ACI 物件。"
 
 msgid "ACIs"
-msgstr ""
+msgstr "ACIs"
 
 #, python-format
 msgid "Created ACI \"%(value)s\""
-msgstr ""
+msgstr "已建立 ACI \"%(value)s\""
 
 #, python-format
 msgid "Deleted ACI \"%(value)s\""
-msgstr ""
+msgstr "已刪除 ACI \"%(value)s\""
 
 #, python-format
 msgid "Modified ACI \"%(value)s\""
-msgstr ""
+msgstr "修改後的 ACI \"%(value)s\""
 
 #, python-format
 msgid "%(count)d ACI matched"
 msgid_plural "%(count)d ACIs matched"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%(count)d 個 ACI 匹配"
 
 #, python-format
 msgid "Renamed ACI to \"%(value)s\""
-msgstr ""
+msgstr "將 ACI 重新命名為 \"%(value)s\""
 
 msgid ""
 "\n"
 "Auto Membership Rule.\n"
 msgstr ""
+"\n"
+"自動成員規則。\n"
 
 msgid ""
 "\n"
@@ -13779,6 +13969,10 @@ msgid ""
 "into\n"
 "a group or hostgroup based upon attribute information.\n"
 msgstr ""
+"\n"
+"透過設定包含式\n"
+"或排除式正規表達式模式，可明確界定主機與使用者的歸屬關係，\n"
+"並能根據屬性資訊，將新條目自動指派至特定群組或主機群組中。\n"
 
 msgid ""
 "\n"
@@ -13836,18 +14030,28 @@ msgid ""
 "   ipa automember-add-condition --key=fqdn --type=hostgroup --exclusive-"
 "regex=^web5\\.example\\.com webservers\n"
 msgstr ""
+"\n"
+" 在規則中新增一個排他性條件，以防止自動指派：\n"
+"   ipa automember-add-condition --key=fqdn --type=hostgroup --exclusive-"
+"regex=^web5\\.example\\.com webservers\n"
 
 msgid ""
 "\n"
 " Add a host:\n"
 "    ipa host-add web1.example.com\n"
 msgstr ""
+"\n"
+" 新增一台主機：\n"
+"    ipa host-add web1.example.com\n"
 
 msgid ""
 "\n"
 " Add a user:\n"
 "    ipa user-add --first=Tim --last=User --password tuser1 --manager=mscott\n"
 msgstr ""
+"\n"
+" 新增一位使用者：\n"
+"    ipa user-add --first=Tim --last=User --password tuser1 --manager=mscott\n"
 
 msgid ""
 "\n"
@@ -13863,6 +14067,18 @@ msgid ""
 "      GID: 1004200000\n"
 "      Member users: tuser\n"
 msgstr ""
+"\n"
+" 驗證自動成員資格：\n"
+"    ipa hostgroup-show webservers\n"
+"      主機群組：webservers\n"
+"      描述：Web Servers\n"
+"      成員主機：web1.example.com\n"
+"\n"
+"    ipa group-show devel\n"
+"      群組名稱：devel\n"
+"      描述：Developers\n"
+"      GID：1004200000\n"
+"      成員使用者：tuser\n"
 
 msgid ""
 "\n"
@@ -13870,12 +14086,19 @@ msgid ""
 "   ipa automember-remove-condition --key=fqdn --type=hostgroup --inclusive-"
 "regex=^web[1-9]+\\.example\\.com webservers\n"
 msgstr ""
+"\n"
+" 從規則中移除一項條件：\n"
+"   ipa automember-remove-condition --key=fqdn --type=hostgroup --inclusive-"
+"regex=^web[1-9]+\\.example\\.com webservers\n"
 
 msgid ""
 "\n"
 " Modify the automember rule:\n"
 "    ipa automember-mod\n"
 msgstr ""
+"\n"
+" 修改自動成員規則：\n"
+"    ipa automember-mod\n"
 
 msgid ""
 "\n"
@@ -13884,6 +14107,11 @@ msgid ""
 "type=hostgroup\n"
 "    ipa automember-default-group-set --default-group=ipausers --type=group\n"
 msgstr ""
+"\n"
+" 設定預設（備用）目標群組：\n"
+"    ipa automember-default-group-set --default-group=webservers --"
+"type=hostgroup\n"
+"    ipa automember-default-group-set --default-group=ipausers --type=group\n"
 
 msgid ""
 "\n"
@@ -13891,6 +14119,10 @@ msgid ""
 "    ipa automember-default-group-remove --type=hostgroup\n"
 "    ipa automember-default-group-remove --type=group\n"
 msgstr ""
+"\n"
+" 移除預設（備用）目標群組：\n"
+"    ipa automember-default-group-remove --type=hostgroup\n"
+"    ipa automember-default-group-remove --type=group\n"
 
 msgid ""
 "\n"
@@ -13953,42 +14185,48 @@ msgid ""
 msgstr ""
 
 msgid "Auto Membership Rule"
-msgstr ""
+msgstr "自動成員資格"
 
 #, python-format
 msgid "%(otype)s \"%(oname)s\" not found"
-msgstr ""
+msgstr "%(otype)s \"%(oname)s\" 找不到"
 
 #, python-format
 msgid "%s is not a valid attribute."
-msgstr ""
+msgstr "%s 不是有效的屬性。"
 
 msgid ""
 "\n"
 "    Add an automember rule.\n"
 "    "
 msgstr ""
+"\n"
+"    新增一則自動成員規則。\n"
+"    "
 
 #, python-format
 msgid "Added automember rule \"%(value)s\""
-msgstr ""
+msgstr "己新增自動成員規則 \"%(value)s\""
 
 msgid "Auto Membership is not configured"
-msgstr ""
+msgstr "尚未設定「自動會員資格」"
 
 msgid ""
 "\n"
 "    Add conditions to an automember rule.\n"
 "    "
 msgstr ""
+"\n"
+"    為自動成員規則新增條件。\n"
+"    "
 
 #, python-format
 msgid "Added condition(s) to \"%(value)s\""
-msgstr ""
+msgstr "已為 \"%(value)s\" 新增條件"
 
 #, python-format
 msgid "Auto member rule: %s not found!"
-msgstr ""
+msgstr "自動成員規則： %s 找不到！"
 
 msgid ""
 "\n"
@@ -13996,16 +14234,22 @@ msgid ""
 "result.\n"
 "        "
 msgstr ""
+"\n"
+"        覆寫此方法，以便我們能在回傳結果中加入「已完成」和「失敗」的狀態。\n"
+"        "
 
 msgid ""
 "\n"
 "    Remove conditions from an automember rule.\n"
 "    "
 msgstr ""
+"\n"
+"    從自動成員規則中移除條件。\n"
+"    "
 
 #, python-format
 msgid "Removed condition(s) from \"%(value)s\""
-msgstr ""
+msgstr "已從 \"%(value)s\" 中移除條件"
 
 msgid ""
 "\n"
@@ -14081,35 +14325,35 @@ msgid ""
 msgstr ""
 
 msgid "Task DN"
-msgstr ""
+msgstr "任務 DN"
 
 msgid "DN of the started task"
-msgstr ""
+msgstr "已啟動任務的 DN"
 
 msgid "at least one of options: type, users, hosts must be specified"
-msgstr ""
+msgstr "必須指定以下選項中至少一項：類型、使用者 、 主機"
 
 msgid "users and hosts cannot both be set"
-msgstr ""
+msgstr "無法同時設定使用者和主機"
 
 msgid "hosts cannot be set when type is 'group'"
-msgstr ""
+msgstr "當類型為 'group' 時，無法設定主機"
 
 msgid "users cannot be set when type is 'hostgroup'"
-msgstr ""
+msgstr "當類型為 'hostgroup' 時，無法設定使用者"
 
 msgid "Automember rebuild membership task started"
-msgstr ""
+msgstr "自動成員重建會員資格任務已啟動"
 
 msgid "Automember rebuild membership task completed"
-msgstr ""
+msgstr "自動成員的重建成員資格任務已完成"
 
 #, python-format
 msgid "Task DN = '%s'"
-msgstr ""
+msgstr "任務 DN = '%s'"
 
 msgid "Automember"
-msgstr ""
+msgstr "自動成員"
 
 msgid ""
 "\n"
@@ -14591,107 +14835,111 @@ msgid "%i users or groups added."
 msgstr ""
 
 msgid "users cannot be added when user category='all'"
-msgstr ""
+msgstr "當 user category='all' 時，無法新增使用者"
 
 #, python-format
 msgid "%i user or group removed."
-msgstr ""
+msgstr "已移除 %i 位使用者或群組。"
 
 #, python-format
 msgid "%i users or groups removed."
-msgstr ""
+msgstr "已移除 %i 位使用者或群組。"
 
 #, python-format
 msgid "%i host or hostgroup added."
-msgstr ""
+msgstr "已新增 %i 個主機或主機群組。"
 
 #, python-format
 msgid "%i hosts or hostgroups added."
-msgstr ""
+msgstr "已新增 %i 個主機或主機群組。"
 
 msgid "hosts cannot be added when host category='all'"
-msgstr ""
+msgstr "當主機類別設定為 'all' 時，無法新增主機"
 
 #, python-format
 msgid "%i host or hostgroup removed."
-msgstr ""
+msgstr "%i 個主機或主機群組已移除。"
 
 #, python-format
 msgid "%i hosts or hostgroups removed."
-msgstr ""
+msgstr "%i 個主機或主機群組已移除。"
 
 #, python-format
 msgid "%i service added."
-msgstr ""
+msgstr "%i 項服務已新增。"
 
 #, python-format
 msgid "%i services added."
-msgstr ""
+msgstr "%i 項服務已新增。"
 
 msgid "services cannot be added when service category='all'"
-msgstr ""
+msgstr "當服務類別設定為 'all' 時，無法新增服務"
 
 #, python-format
 msgid "%i service removed."
-msgstr ""
+msgstr "%i 服務已移除。"
 
 #, python-format
 msgid "%i services removed."
-msgstr ""
+msgstr "%i 項服務已移除。"
 
 #, python-format
 msgid "%i profile added."
-msgstr ""
+msgstr "%i 設定檔已新增。"
 
 #, python-format
 msgid "%i profiles added."
-msgstr ""
+msgstr "%i 個配置檔已新增。"
 
 msgid "profiles cannot be added when profile category='all'"
-msgstr ""
+msgstr "當配置檔類別為 'all' 時，無法新增配置檔"
 
 #, python-format
 msgid "%i profile removed."
-msgstr ""
+msgstr "%i 個配置檔已移除。"
 
 #, python-format
 msgid "%i profiles removed."
-msgstr ""
+msgstr "%i 個配置檔已移除。"
 
 msgid "Add CAs to a CA ACL."
-msgstr ""
+msgstr "將 CA 新增至 CA ACL。"
 
 #, python-format
 msgid "%i CA added."
-msgstr ""
+msgstr "%i CA 已新增。"
 
 #, python-format
 msgid "%i CAs added."
-msgstr ""
+msgstr "%i CAs 已新增 。"
 
 msgid "CAs cannot be added when CA category='all'"
-msgstr ""
+msgstr "當 CA 類別為 'all' 時，無法新增 CA"
 
 msgid "Remove CAs from a CA ACL."
-msgstr ""
+msgstr "從 CA ACL 中移除 CAs。"
 
 #, python-format
 msgid "%i CA removed."
-msgstr ""
+msgstr "%i CA 已移除。"
 
 #, python-format
 msgid "%i CAs removed."
-msgstr ""
+msgstr "%i CAs 已移除。"
 
 msgid ""
 "\n"
 "Certificate Identity Mapping\n"
 msgstr ""
+"\n"
+"憑證身分映射\n"
 
 msgid ""
 "\n"
 "Manage Certificate Identity Mapping configuration and rules.\n"
 msgstr ""
+"\n"
+"管理憑證身分映射的組態設定與規則。\n"
 
 msgid ""
 "\n"
@@ -14701,18 +14949,30 @@ msgid ""
 "This code enables the management of the rules allowing to link a\n"
 "certificate to a user entry.\n"
 msgstr ""
+"\n"
+"IPA 支援使用憑證進行身分驗證。憑證可以\n"
+"儲存於使用者條目中（完整憑證儲存在 usercertificate\n"
+"屬性中），或單純透過映射與使用者條目建立關聯。\n"
+"此程式碼可管理用於將\n"
+"憑證與使用者條目建立關聯的規則。\n"
 
 msgid ""
 "\n"
 " Display the Certificate Identity Mapping global configuration:\n"
 "   ipa certmapconfig-show\n"
 msgstr ""
+"\n"
+" 顯示「憑證身分映射」的全域組態設定：\n"
+"   ipa certmapconfig-show\n"
 
 msgid ""
 "\n"
 " Modify Certificate Identity Mapping global configuration:\n"
 "   ipa certmapconfig-mod --promptusername=TRUE\n"
 msgstr ""
+"\n"
+" 修改「憑證身分映射」的全域組態設定：\n"
+"   ipa certmapconfig-mod --promptusername=TRUE\n"
 
 msgid ""
 "\n"
@@ -14720,6 +14980,10 @@ msgid ""
 "   ipa certmaprule-add rule1 --desc=\"Link certificate with subject and "
 "issuer\"\n"
 msgstr ""
+"\n"
+" 建立新的憑證身分映射規則：\n"
+"   ipa certmaprule-add rule1 --desc=\"Link certificate with subject and "
+"issuer\"\n"
 
 msgid ""
 "\n"
@@ -14759,126 +15023,127 @@ msgid ""
 msgstr ""
 
 msgid "domain"
-msgstr ""
+msgstr "網域"
 
 #, python-format
 msgid ""
 "The domain(s) \"%s\" cannot be used to apply altSecurityIdentities check."
-msgstr ""
+msgstr "無法對網域「%s」套用 altSecurityIdentities 檢查。"
 
 msgid ""
 "The mapping rule with altSecurityIdentities should be applied to a trusted "
 "Active Directory domain but no domain was associated with the rule."
 msgstr ""
+"應將包含 altSecurityIdentities 的映射規則套用至受信任的 Active Directory 網域"
+"，但該規則並未與任何網域相關聯。"
 
 #, python-format
 msgid "The domain %s is neither IPA domain nor a trusteddomain."
-msgstr ""
+msgstr "網域 %s 既非 IPA 網域，亦非受信任網域。"
 
 msgid "Certificate Identity Mapping configuration options"
-msgstr ""
+msgstr "憑證身分映射的組態設定選項"
 
 msgid "Certificate Identity Mapping Global Configuration"
-msgstr ""
+msgstr "憑證身分映射全域組態設定"
 
 msgid "Prompt for the username"
-msgstr ""
+msgstr "輸入使用者名稱的提示"
 
 msgid ""
 "Prompt for the username when multiple identities are mapped to a certificate"
-msgstr ""
+msgstr "當一個憑證對應多個身分時，會提示輸入使用者名稱"
 
 msgid "Modify Certificate Identity Mapping configuration."
-msgstr ""
+msgstr "修改「憑證身分映射」的組態設定。"
 
 msgid "Show the current Certificate Identity Mapping configuration."
-msgstr ""
+msgstr "顯示當前的憑證身分映射組態設定。"
 
 msgid "Certificate Identity Mapping Rules"
-msgstr ""
+msgstr "憑證身分映射規則"
 
 msgid "Certificate Identity Mapping Rule"
-msgstr ""
+msgstr "憑證身分映射規則"
 
 msgid "Certificate Identity Mapping Rule name"
-msgstr ""
+msgstr "憑證身分映射規則名稱"
 
 msgid "Certificate Identity Mapping Rule description"
-msgstr ""
+msgstr "憑證身分映射規則說明"
 
 msgid "Mapping rule"
-msgstr ""
+msgstr "映射規則"
 
 msgid "Rule used to map the certificate with a user entry"
-msgstr ""
+msgstr "用於將憑證與使用者條目進行對應的規則"
 
 msgid "Matching rule"
-msgstr ""
+msgstr "配對規則"
 
 msgid "Rule used to check if a certificate can be used for authentication"
-msgstr ""
+msgstr "用於檢查憑證是否可用於驗證的規則"
 
 msgid "Domain where the user entry will be searched"
-msgstr ""
+msgstr "將用於搜尋使用者條目的網域"
 
 msgid "Priority of the rule (higher number means lower priority"
-msgstr ""
+msgstr "規則的優先級（數字越大，優先級越低）"
 
 msgid "Create a new Certificate Identity Mapping Rule."
-msgstr ""
+msgstr "建立一個新的憑證身分映射規則。"
 
 #, python-format
 msgid "Added Certificate Identity Mapping Rule \"%(value)s\""
-msgstr ""
+msgstr "新增憑證身分映射規則 \"%(value)s\""
 
 msgid "Modify a Certificate Identity Mapping Rule."
-msgstr ""
+msgstr "修改憑證身分映射規則。"
 
 #, python-format
 msgid "Modified Certificate Identity Mapping Rule \"%(value)s\""
-msgstr ""
+msgstr "修改後的憑證身分映射規則 \"%(value)s\""
 
 msgid "Search for Certificate Identity Mapping Rules."
-msgstr ""
+msgstr "搜尋憑證身分映射規則。"
 
 #, python-format
 msgid "%(count)d Certificate Identity Mapping Rule matched"
 msgid_plural "%(count)d Certificate Identity Mapping Rules matched"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%(count)d 項憑證身分映射規則符合條件"
 
 msgid "Display information about a Certificate Identity Mapping Rule."
-msgstr ""
+msgstr "顯示有關「憑證身分對應規則」的資訊。"
 
 msgid "Delete a Certificate Identity Mapping Rule."
-msgstr ""
+msgstr "刪除憑證身分映射規則。"
 
 #, python-format
 msgid "Deleted Certificate Identity Mapping Rule \"%(value)s\""
-msgstr ""
+msgstr "已刪除憑證身分映射規則 \"%(value)s\""
 
 msgid "Enable a Certificate Identity Mapping Rule."
-msgstr ""
+msgstr "啟用憑證身分映射規則。"
 
 #, python-format
 msgid "Enabled Certificate Identity Mapping Rule \"%(value)s\""
-msgstr ""
+msgstr "已啟用憑證身分映射規則 \"%(value)s\""
 
 msgid "Disable a Certificate Identity Mapping Rule."
-msgstr ""
+msgstr "停用憑證身分映射規則。"
 
 #, python-format
 msgid "Disabled Certificate Identity Mapping Rule \"%(value)s\""
-msgstr ""
+msgstr "已停用憑證身分映射規則 \"%(value)s\""
 
 msgid "Failed to connect to sssd over SystemBus. See details in the error_log"
-msgstr ""
+msgstr "無法透過 SystemBus 連線至 sssd。詳情請參閱 error_log"
 
 msgid "Failed to find users over SystemBus.  See details in the error_log"
-msgstr ""
+msgstr "無法透過 SystemBus 找到使用者。請參閱 error_log 中的詳細資訊"
 
 msgid "User logins"
-msgstr ""
+msgstr "使用者登入"
 
 msgid ""
 "\n"
@@ -14889,12 +15154,18 @@ msgid ""
 "    please refer to sss_cache documentation.\n"
 "    "
 msgstr ""
+"\n"
+"    搜尋符合所提供憑證的使用者。\n"
+"\n"
+"    此指令仰賴 SSSD 來擷取符合條件的使用者清單，\n"
+"    並可能回傳快取資料。有關清除 SSSD 快取的更多資訊，\n"
+"    請參閱 sss_cache 文件。\n"
+"    "
 
 #, python-format
 msgid "%(count)s user matched"
 msgid_plural "%(count)s users matched"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%(count)s 位使用者符合條件"
 
 msgid ""
 "\n"
@@ -14955,52 +15226,51 @@ msgid ""
 msgstr ""
 
 msgid "CA is not configured"
-msgstr ""
+msgstr "CA 尚未進行設定"
 
 msgid "invalid Profile ID"
-msgstr ""
+msgstr "無效配置檔 ID"
 
 msgid "Certificate Profile"
-msgstr ""
+msgstr "憑證配置檔"
 
 msgid "Certificate Profiles"
-msgstr ""
+msgstr "憑證配置檔"
 
 msgid "Profile configuration"
-msgstr ""
+msgstr "配置檔組態設定"
 
 #, python-format
 msgid "%(count)d profile matched"
 msgid_plural "%(count)d profiles matched"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%(count)d 個配置檔符合條件"
 
 #, python-format
 msgid "Imported profile \"%(value)s\""
-msgstr ""
+msgstr "已匯入的配置檔 \"%(value)s\""
 
 #, python-format
 msgid "Profile data specifies profileId multiple times: %(values)s"
-msgstr ""
+msgstr "配置檔中多次指定了 profileId：%(values)s"
 
 #, python-format
 msgid "Profile ID '%(cli_value)s' does not match profile data '%(file_value)s'"
-msgstr ""
+msgstr "配置檔 ID '%(cli_value)s' 與配置檔資料 '%(file_value)s' 不符"
 
 #, python-format
 msgid "Deleted profile \"%(value)s\""
-msgstr ""
+msgstr "已刪除配置檔 \"%(value)s\""
 
 #, python-format
 msgid "Predefined profile '%(profile_id)s' cannot be deleted"
-msgstr ""
+msgstr "無法刪除預設設定檔 \"%(profile_id)s\""
 
 #, python-format
 msgid "Modified Certificate Profile \"%(value)s\""
-msgstr ""
+msgstr "已修改的憑證配置檔 \"%(value)s\""
 
 msgid "Certificate profiles cannot be renamed"
-msgstr ""
+msgstr "無法重新命名憑證配置檔"
 
 msgid "Insufficient privilege to modify a certificate profile."
 msgstr "沒有足夠的權限來修改憑證設定檔。"
@@ -15009,11 +15279,15 @@ msgid ""
 "\n"
 "Domain Name System (DNS)\n"
 msgstr ""
+"\n"
+"網域名稱系統 (DNS)\n"
 
 msgid ""
 "\n"
 "Manage DNS zone and resource records.\n"
 msgstr ""
+"\n"
+"管理 DNS 區域與資源記錄\n"
 
 msgid ""
 "\n"
@@ -15024,11 +15298,19 @@ msgid ""
 "forwarders\n"
 " (a set of DNS servers).\n"
 msgstr ""
+"\n"
+"支援的區域類型\n"
+"\n"
+" * 主區域 (dnszone-*)，包含權威性資料。\n"
+" * 轉發區域 (dnsforwardzone-*)，將查詢轉發至已設定的轉發伺服器\n"
+"（一組 DNS 伺服器）。\n"
 
 msgid ""
 "\n"
 "USING STRUCTURED PER-TYPE OPTIONS\n"
 msgstr ""
+"\n"
+"使用按類型區分的結構化選項\n"
 
 msgid ""
 "\n"
@@ -15038,6 +15320,12 @@ msgid ""
 "[RFC1876] which consists of many mandatory and optional parts (degrees,\n"
 "minutes, seconds of latitude and longitude, altitude or precision).\n"
 msgstr ""
+"\n"
+"有許多結構化的 DNS RR 類型，其中儲存於 LDAP 伺服器中的 DNS 資料\n"
+"不僅僅是標量值（例如 IP 位址或網域名稱），而是\n"
+"一種往往相當複雜的資料結構。一個很好的例子是 LOC 記錄\n"
+"[RFC1876]，它由許多必填與選填部分組成（緯度與經度的度、\n"
+"分、秒，以及海拔或精度）。\n"
 
 msgid ""
 "\n"
@@ -15052,6 +15340,14 @@ msgid ""
 "for every part of the RR structure with format --<rrtype>-<partname>, e.g.\n"
 "--mx-preference and --mx-exchanger.\n"
 msgstr ""
+"\n"
+"若不謹慎操作此類 DNS 記錄，可能會容易出錯\n"
+"並輸入無效的值。DNS 模組針對這些\n"
+"原始記錄提供了抽象層，並允許透過特定選項來操作每種 RR 類型。對於\n"
+"每種受支援的 RR 類型，DNS 模組皆提供標準選項來操作\n"
+"格式為 --<rrtype>-rec 的原始記錄，例如 --mx-rec，以及針對\n"
+"，格式為 --<rrtype>-<partname>，例如\n"
+"--mx-preference 和 --mx-exchanger\n"
 
 msgid ""
 "\n"
@@ -15066,18 +15362,33 @@ msgid ""
 "modifying the exchanger:\n"
 "ipa dnsrecord-mod --mx-rec=\"0 mx.example.com.\" --mx-preference=1\n"
 msgstr ""
+"\n"
+"新增記錄時，可使用 RR 特定選項或原始值的標準選項，\n"
+"但兩者不應在同一次新增操作中混合使用。當\n"
+"修改現有條目時，可使用新的 RR 特定選項來變更\n"
+" DNS 記錄的一部分，並使用原始值的標準選項\n"
+"來指定修改後的值。以下範例示範\n"
+"如何在不修改交換器（exchanger）的情況下，\n"
+"將某筆記錄中的 MX 記錄優先級從 0 修改為 1：\n"
+"ipa dnsrecord-mod --mx-rec=\"0 mx.example.com.\" --mx-preference=1\n"
 
 msgid ""
 "\n"
 "\n"
 "EXAMPLES:\n"
 msgstr ""
+"\n"
+"\n"
+"範例：\n"
 
 msgid ""
 "\n"
 " Add new zone:\n"
 "   ipa dnszone-add example.com --admin-email=admin@example.com\n"
 msgstr ""
+"\n"
+" 新增新的區域：\n"
+"   ipa dnszone-add example.com --admin-email=admin@example.com\n"
 
 msgid ""
 "\n"
@@ -24799,54 +25110,54 @@ msgid ""
 msgstr ""
 
 msgid "Credentials"
-msgstr ""
+msgstr "憑證"
 
 msgid "Missing credentials for cross-forest communication"
-msgstr ""
+msgstr "跨叢集通訊的憑證遺失"
 
 msgid ""
 "Non-Kerberos user name was specified, please provide user@REALM variant "
 "instead"
-msgstr ""
+msgstr "指定了非 Kerberos 使用者名稱，請改為提供 user@REALM 格式的名稱"
 
 msgid "Request must be a dict"
 msgstr "請求必須是字典"
 
 msgid "Request is missing \"method\""
-msgstr "請求中缺少「method」"
+msgstr "請求中缺少 \"method\""
 
 msgid "Request is missing \"params\""
-msgstr "請求中缺少「params」"
+msgstr "請求中缺少 \"params\""
 
 msgid "params must be a list"
-msgstr ""
+msgstr "參數必須是一個清單"
 
 msgid "params must contain [args, options]"
-msgstr ""
+msgstr "參數必須包含 [args, options]"
 
 msgid "params[0] (aka args) must be a list"
-msgstr ""
+msgstr "params[0] (aka args) 必須是一個清單"
 
 msgid "params[1] (aka options) must be a dict"
-msgstr ""
+msgstr "params[1] (aka options) 必須是字典"
 
 #, python-format
 msgid "must equal %r"
-msgstr ""
+msgstr "必須等於 %r"
 
 msgid "Hello world"
-msgstr ""
+msgstr "你好，世界"
 
 #, python-format
 msgid "%s: RADIUS proxy server not found"
-msgstr ""
+msgstr "%s：找不到 RADIUS 代理伺服器"
 
 #, python-format
 msgid "RADIUS proxy server with name \"%s\" already exists"
-msgstr ""
+msgstr "名稱為 \"%s\" 的 RADIUS 代理伺服器已存在"
 
 msgid "must be at least 1"
-msgstr ""
+msgstr "必須至少為 1"
 
 msgid "Out of memory\n"
 msgstr "記憶體不足\n"
