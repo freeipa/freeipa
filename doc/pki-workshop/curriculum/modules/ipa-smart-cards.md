@@ -61,23 +61,34 @@ software token implementation.  Because it is not a physical device,
 SoftHSM is **not recommended for real world use**.  But it is useful
 for learning the general setup steps for smart card authentication.
 
-The first step is to create a token.  This is the only
-SoftHSM-specific operation.  Later steps will use the PKCS #11
-interface to interact with the token.
+The first step is to create a token.
+For that, we use the `pkcs11-tool` that is part of the `opensc` package.
+We point the tool to the SoftHSM module.
 
 ```command {.client}
-sudo softhsm2-util --init-token --slot 0 \
-  --label "FakeSmartCard" \
-  --pin 1234 \
-  --so-pin 5678
+sudo pkcs11-tool --module /usr/lib64/pkcs11/libsofthsm2.so --init-token \
+    --label FakeSmartCard --so-pin 5678
 ```
 ```output
-The token has been initialized and is reassigned to slot 2017281153
+Token successfully initialized
 ```
 
-`--label` gives a human-friendly name for the token.  `--pin` and
-`--so-pin` set the codes for user and administrator access to the
-token.
+`--label` gives a human-friendly name for the token.
+`--so-pin` sets the codes for the administrator access to the token.
+
+The initialization of user PIN needs to be done in a separate step:
+
+```command {.client}
+sudo pkcs11-tool --module /usr/lib64/pkcs11/libsofthsm2.so --init-pin \
+    --token-label FakeSmartCard --so-pin 5678 \
+    --login --new-pin 1234
+```
+```output
+User PIN successfully initialized
+```
+
+Behind the scenes, the selected module reads the config file (in this case, `/etc/softhsm2.conf`) to determine where it should store the state data, but we don't have to worry about this.
+Generally, we interact with the module by means of the CLI app or by means of an API using the standard PCKS#11 interface, and it is the module's problem to figure out how to provide consistent responses to our queries.
 
 
 ### Generate key pair and CSR
