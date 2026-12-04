@@ -1874,7 +1874,7 @@ Search for existing certificates.
                     obj['revoked'] = (
                         ra_obj['status'] in (u'REVOKED', u'REVOKED_EXPIRED'))
 
-            obj['cacn'] = ca_obj['cn'][0]
+                obj['cacn'] = ca_obj['cn'][0]
 
             result[issuer, serial_number] = obj
 
