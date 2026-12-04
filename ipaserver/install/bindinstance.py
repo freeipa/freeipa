@@ -97,6 +97,26 @@ def create_reverse():
     )
 
 
+def get_named_version():
+    """Get the version of the installed BIND
+
+    :returns: parsed version, or None if named is not installed
+    :raises RuntimeError: if the version cannot be parsed
+    """
+    if not os.path.exists(paths.NAMED):
+        # BIND is not installed on servers without the DNS role.
+        logger.debug("%s not found, BIND version unknown", paths.NAMED)
+        return None
+
+    try:
+        # Example expected output from `named -v`:
+        # BIND 9.18.50 (Extended Support Version) <id:>
+        result = ipautil.run([paths.NAMED, "-v"], capture_output=True)
+        return tasks.parse_ipa_version(result.output.split()[1])
+    except Exception:
+        raise RuntimeError("Couldn't parse BIND version")
+
+
 def named_conf_exists():
     """
     Checks that named.conf exists AND that it contains IPA-related config.
@@ -897,24 +917,7 @@ class BindInstance(service.Service):
         else:
             crypto_policy = "// not available"
 
-        named_version = None
-        if os.path.exists(paths.NAMED):
-            try:
-                # Example expected output from `named -v`:
-                # BIND 9.18.50 (Extended Support Version) <id:>
-                result = ipautil.run([paths.NAMED, "-v"], capture_output=True)
-                named_version = tasks.parse_ipa_version(
-                    result.output.split()[1]
-                )
-            except Exception:
-                raise RuntimeError("Couldn't parse BIND version")
-        else:
-            # BIND is not installed on servers without the DNS role.
-            # ipa-server-upgrade still sets up templating for them, but the
-            # named configuration that depends on the version is not
-            # written there.
-            logger.debug("%s not found, BIND version unknown", paths.NAMED)
-
+        named_version = get_named_version()
         if named_version and named_version >= tasks.parse_ipa_version("9.20"):
             delegation_only_category = ""
         else:

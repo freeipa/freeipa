@@ -1580,6 +1580,10 @@ def upgrade_bind(fstore):
         bind.setup_resolv_conf()
         logger.info("Updated systemd-resolved configuration")
 
+    # named may refuse to start with configuration that the installed BIND
+    # no longer supports, so update it before named is started below
+    bind_upgrade_configuration()
+
     if bind.is_configured() and not bind.is_running():
         # some upgrade steps may require bind running
         bind_started = True
@@ -1661,6 +1665,47 @@ def bind_old_upgrade_states():
         sysupgrade.remove_upgrade_state("named.conf", state)
     for state in dns_states:
         sysupgrade.remove_upgrade_state("dns", state)
+
+
+def bind_upgrade_configuration():
+    """Update the named configuration for the installed BIND version
+
+    setup_named_conf() only creates some configuration files when they are
+    missing, so files created by older IPA versions, or while an older BIND
+    was installed, may contain configuration that the installed BIND
+    rejects. Must run before named is started.
+
+    :returns: True if any file was modified, else False
+    """
+    named_version = bindinstance.get_named_version()
+    if named_version is None:
+        # BIND is not installed on servers without the DNS role
+        return False
+
+    modified = False
+
+    # BIND 9.20 removed the delegation-only logging category and named
+    # refuses to start when it is configured. If ipa-logging-ext.conf is
+    # missing, setup_named_conf() creates it from the template.
+    if (
+        named_version >= tasks.parse_ipa_version("9.20")
+        and os.path.exists(paths.NAMED_LOGGING_OPTIONS_CONF)
+    ):
+        with open(paths.NAMED_LOGGING_OPTIONS_CONF) as f:
+            old_txt = f.read()
+        txt = re.sub(
+            r'^[ \t]*category\s+"?delegation-only"?\s*\{[^}]*\}\s*;[ \t]*\n?',
+            "", old_txt, flags=re.MULTILINE
+        )
+        if txt != old_txt:
+            # rewrite in place to keep owner, mode and SELinux context
+            with open(paths.NAMED_LOGGING_OPTIONS_CONF, "w") as f:
+                f.write(txt)
+            logger.info("Removed delegation-only logging category from %s",
+                        paths.NAMED_LOGGING_OPTIONS_CONF)
+            modified = True
+
+    return modified
 
 
 def ca_update_acme_configuration(ca, fqdn):
