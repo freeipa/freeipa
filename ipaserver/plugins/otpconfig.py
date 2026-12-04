@@ -41,10 +41,10 @@ EXAMPLES:
    ipa otpconfig-mod --totp-sync-window=43200
 
  Change maximum HOTP authentication window to 5:
-   ipa hotpconfig-mod --hotp-auth-window=5
+   ipa otpconfig-mod --hotp-auth-window=5
 
  Change maximum HOTP synchronization window to 50:
-   ipa hotpconfig-mod --hotp-sync-window=50
+   ipa otpconfig-mod --hotp-sync-window=50
 """)
 
 register = Registry()

@@ -252,7 +252,7 @@ class role_remove_privilege(LDAPRemoveReverseMember):
         output.Output(
             'failed',
             type=dict,
-            doc=_('Members that could not be added'),
+            doc=_('Members that could not be removed'),
         ),
         output.Output(
             'completed',
