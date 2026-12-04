@@ -457,6 +457,20 @@ class test_cert_find(XMLRPC_test):
         with pytest.raises(errors.ConversionError):
             api.Command['cert_find'](issuedon_from=u'xyz')
 
+    def test_0032_pkey_only_omits_cacn(self):
+        """
+        With --pkey-only, cert-find must return only the primary key
+        (serial_number) and must not leak the issuing CA name (cacn).
+        """
+        res = api.Command['cert_find'](pkey_only=True)['result']
+        assert res, 'expected at least one certificate'
+        for entry in res:
+            assert 'cacn' not in entry
+        # Without pkey_only the issuing CA name is present, confirming the
+        # assertion above is meaningful.
+        res_full = api.Command['cert_find']()['result']
+        assert any('cacn' in entry for entry in res_full)
+
 
 @pytest.mark.tier1
 class test_cert_revocation(BaseCert):
