@@ -1738,3 +1738,61 @@ class TestManagedServices(XMLRPC_test):
                                   keytab=keytab_filename):
                 managed_service.create()
                 managed_service.delete()
+
+
+@pytest.fixture(scope='function')
+def cert_host(request):
+    tracker = HostTracker(
+        name='certtesthost', fqdn='certtesthost.%s' % api.env.domain)
+    return tracker.make_fixture(request)
+
+
+@pytest.fixture(scope='function')
+def cert_service(request):
+    tracker = ServiceTracker(
+        name='HTTP', host_fqdn='certtesthost.%s' % api.env.domain)
+    return tracker.make_fixture(request)
+
+
+@pytest.mark.tier1
+class TestServiceDisableNonIPACert(XMLRPC_test):
+    """Disable a service holding a certificate not issued by IPA CA
+
+    Regression test for https://codeberg.org/freeipa/freeipa/issues/10047
+
+    cert-find(service=...) dropped certificates that are only stored in
+    the LDAP entry of the service but were not issued by the IPA CA,
+    because the internally narrowed Dogtag search in _ca_search was
+    wrongly marked as complete.  service-disable then found no
+    certificate and no keytab to remove and failed with
+    "This entry is already disabled".
+    """
+
+    def test_disable_service_with_non_ipa_cert(
+            self, cert_host, cert_service):
+        if not api.Command.ca_is_enabled()['result']:
+            pytest.skip('CA is not enabled')
+
+        cert_host.create()
+        cert_service.create()
+
+        # Add a certificate that was not issued by the IPA CA
+        api.Command.service_add_cert(
+            cert_service.name,
+            usercertificate=base64.b64decode(randomissuercert),
+        )
+
+        # cert-find must locate the certificate stored on the service
+        # entry, even though it was not issued by the IPA CA
+        res = api.Command.cert_find(service=cert_service.name)
+        assert res['count'] >= 1
+        assert any(
+            cert.get('subject') == randomissuer for cert in res['result'])
+
+        # service-disable must not fail with AlreadyInactive
+        res = api.Command.service_disable(cert_service.name)
+        assert res['result'] is True
+
+        # the certificate must have been removed from the service entry
+        res = api.Command.service_show(cert_service.name)
+        assert 'usercertificate' not in res['result']
