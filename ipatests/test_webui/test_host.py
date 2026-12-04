@@ -39,6 +39,7 @@ try:
     from selenium.webdriver.common.by import By
     from selenium.webdriver.common.keys import Keys
     from selenium.webdriver.common.action_chains import ActionChains
+    from selenium.webdriver.support.wait import WebDriverWait
 except ImportError:
     NO_SELENIUM = True
 
@@ -254,10 +255,6 @@ class test_host(host_tasks):
         self.delete_record(self.pkey, self.data.get('del'))
 
     @screenshot
-    @pytest.mark.xfail(
-        reason="https://codeberg.org/freeipa/freeipa/issues/9928",
-        strict=True
-    )
     def test_arbitrary_certificates(self):
         """
         Test managing host arbitrary certificate.
@@ -689,11 +686,40 @@ class test_host(host_tasks):
         # cleanup
         self.delete(ENTITY, [self.data2])
 
+    def close_error_dialog(self):
+        """Close an error dialog, then the certificate dialog if shown.
+
+        The first Cancel closes the error dialog. The certificate dialog
+        may become visible again afterward; cancel it only when it is
+        displayed. Then wait until the Bootstrap modal backdrop is gone
+        so later Actions clicks are not intercepted.
+        """
+        self.dialog_button_click('cancel', self.get_last_error_dialog())
+
+        def cert_dialog_or_clear(driver):
+            dialogs = self.get_dialogs() or []
+            for dialog in reversed(dialogs):
+                if dialog.get_attribute('data-name') == 'error_dialog':
+                    continue
+                if dialog.is_displayed():
+                    return dialog
+            if dialogs:
+                return False
+            if driver.find_elements(By.CSS_SELECTOR, '.modal-backdrop'):
+                return False
+            return True
+
+        result = WebDriverWait(self.driver, self.request_timeout).until(
+            cert_dialog_or_clear)
+        if result is not True:
+            # Second Cancel closes the certificate dialog under the error.
+            self.dialog_button_click('cancel', result)
+
+        WebDriverWait(self.driver, self.request_timeout).until_not(
+            lambda d: bool(
+                d.find_elements(By.CSS_SELECTOR, '.modal-backdrop')))
+
     @screenshot
-    @pytest.mark.xfail(
-        reason="https://codeberg.org/freeipa/freeipa/issues/9928",
-        strict=True
-    )
     def test_negative_cert(self):
         """ Test negative CSR """
         self.init_app()
@@ -720,8 +746,7 @@ class test_host(host_tasks):
         dialog_info = self.get_dialog_info()
         self.wait()
         if host.csr_invalid_error in dialog_info['text']:
-            self.dialog_button_click('cancel')
-            self.dialog_button_click('cancel')
+            self.close_error_dialog()
 
         # other hostname CSR
         self.action_list_action('request_cert', confirm=False)
@@ -730,8 +755,7 @@ class test_host(host_tasks):
         self.dialog_button_click('issue')
         dialog_info = self.get_dialog_info()
         if host.csr_other_host_error in dialog_info['text']:
-            self.dialog_button_click('cancel')
-            self.dialog_button_click('cancel')
+            self.close_error_dialog()
 
         # cleanup
         self.delete(ENTITY, [self.data2])
