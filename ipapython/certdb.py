@@ -976,7 +976,7 @@ class NSSDatabase:
                 f"has expired {cert.not_valid_after_utc} UTC"
             )
         # make sure the cert does not expire during installation
-        if cert.not_valid_after_utc + datetime.timedelta(hours=1) < utcnow:
+        if cert.not_valid_after_utc < utcnow + datetime.timedelta(hours=1):
             raise ValueError(
                 f"expires in less than one hour ({cert.not_valid_after_utc} "
                 "UTC)"
