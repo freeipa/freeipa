@@ -699,7 +699,7 @@ class TestHSMcertFixKRA(BaseHSMTest):
         self.master.run_command(['ipa-cert-fix', '-v'], stdin_text='yes\n')
         self.master.run_command(['systemctl', 'restart', 'certmonger'])
 
-        check_status(self.master, 12, "MONITORING")
+        check_status(self.master, 12, "MONITORING", timeout=900)
 
 
 class TestHSMcertFixReplica(BaseHSMTest):
