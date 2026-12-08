@@ -287,7 +287,13 @@ def update_server_ra_config(
 
 
 def update_file(filename, certs, mode=0o644):
-    certs = (c[0] for c in certs if c[2] is not False)
+    # Order same-subject certificates newest-first so that OpenSSL consumers
+    # (Apache httpd, the KDC PKINIT bundle, ...) present a renewed CA
+    # certificate in the TLS chain rather than an older, soon-to-expire one
+    # sharing the same subject and key.  See x509.prefer_latest_duplicate.
+    certs = x509.prefer_latest_duplicate(
+        c[0] for c in certs if c[2] is not False
+    )
     try:
         x509.write_certificate_list(certs, filename, mode=mode)
     except Exception as e:

@@ -567,6 +567,12 @@ class KrbInstance(service.Service):
                                           self.api.env.realm,
                                           False)
         ca_certs = [c for c, _n, t, _u, _s in ca_certs if t is not False]
+        # Order same-subject certificates newest-first so the PKINIT bundle
+        # presents a renewed CA certificate rather than an older one sharing
+        # the same subject and key (see x509.prefer_latest_duplicate). This
+        # writer runs e.g. during replica installation, which may happen after
+        # the CA has already been renewed on another server.
+        ca_certs = x509.prefer_latest_duplicate(ca_certs)
         x509.write_certificate_list(ca_certs, paths.CACERT_PEM, mode=0o644)
 
     def issue_selfsigned_pkinit_certs(self):

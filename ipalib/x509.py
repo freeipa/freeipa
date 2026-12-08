@@ -611,6 +611,51 @@ def write_certificate_list(certs, filename, mode=None):
         raise errors.FileError(reason=str(e))
 
 
+def prefer_latest_duplicate(certs):
+    """Reorder certificates so that, within each group sharing an identical
+    subject, the certificate with the latest notAfter is listed first.
+
+    When a CA certificate is renewed with the same subject and key (for
+    example after ``ipa-cacert-manage renew --external-ca``), both the old and
+    the new CA certificate end up in the IdM certificate store with an
+    identical subject DN, differing only in serial number and validity.  A CA
+    bundle written in an arbitrary order (the order LDAP happens to return the
+    multi-valued attribute in) may therefore list the old certificate first.
+
+    OpenSSL's automatic chain construction selects the *first* currently-valid
+    issuer it finds for a given subject.  While both the old and the new CA
+    certificate are still valid, that means the shorter-lived (old) one can be
+    picked and served in the TLS chain, which then becomes invalid once it
+    expires -- even though a renewed certificate is available.  NSS-based
+    consumers (such as 389-ds) are unaffected because they select differently,
+    which is why only the OpenSSL consumers (Apache httpd, the KDC PKINIT
+    bundle, ...) exhibit the problem.
+
+    Ordering each group of same-subject certificates newest-first makes the
+    chain deterministic and causes OpenSSL to present the renewed certificate.
+    It is safe with respect to trust: the file is a trust/CA bundle, so the
+    order has no effect on trust decisions, and because the old and new CA
+    certificates share subject and key, leaf certificates issued under either
+    one validate against the newest certificate.
+
+    The relative order of distinct subjects is preserved (based on first
+    appearance), so bundles without duplicate subjects are left unchanged.
+
+    :param certs: an iterable of IPACertificate objects
+    :returns: a list of IPACertificate objects
+    """
+    groups = {}
+    for cert in certs:
+        groups.setdefault(cert.subject_bytes, []).append(cert)
+    result = []
+    for group in groups.values():
+        # sort() is stable, so certificates with an identical notAfter keep
+        # their original relative order.
+        group.sort(key=lambda c: c.not_valid_after, reverse=True)
+        result.extend(group)
+    return result
+
+
 def write_pem_private_key(priv_key, filename, passwd=None):
     """
     Write a private key to a file in PEM format. Will force 0x600 permissions
