@@ -1,0 +1,60 @@
+---
+upstream_project_url: https://github.com/freeipa/freeipa
+upstream_package_name: freeipa
+downstream_package_name: freeipa
+specfile_path: freeipa.spec
+
+srpm_build_deps:
+  - git-core
+  - tar
+
+# Equivalent of ./configure: generate freeipa.spec from freeipa.spec.in
+# and stamp the version (Packit does not run configure).
+actions:
+  post-upstream-clone:
+    - git submodule update --init --recursive
+    - cp freeipa.spec.in freeipa.spec
+    # krb5_base_version is a %(...) shell expansion packit cannot resolve, which
+    # breaks the versioned Requires; fall back to %{krb5_version} when it is empty
+    - sed -i '/^%define krb5_base_version /a %if "%{krb5_base_version}" == ""\n%define krb5_base_version %{krb5_version}\n%endif' freeipa.spec
+    # the archive has no .git, so turn the git snapshot version into a fixed pre-release
+    # (configure then produces the same version as the spec)
+    - |-
+      bash -ec '
+      v="$(sed -n "s/^define(IPA_VERSION_\(MAJOR\|MINOR\|RELEASE\), \([0-9]*\))/\2/p" VERSION.m4 | paste -sd.).dev$(date -u +%Y%m%d%H%M)"
+      sed -i "s/@VERSION@/$v/g; s/@VENDOR_SUFFIX@/0/g" freeipa.spec
+      sed -i "s/^define(IPA_VERSION_IS_GIT_SNAPSHOT, yes)/define(IPA_VERSION_IS_GIT_SNAPSHOT, no)/" VERSION.m4
+      sed -i "s/^define(IPA_VERSION_PRE_RELEASE, )/define(IPA_VERSION_PRE_RELEASE, .${v##*.})/" VERSION.m4
+      grep -q "%define IPA_VERSION $v" freeipa.spec
+      grep -q "^define(IPA_VERSION_PRE_RELEASE, \.${v##*.})" VERSION.m4
+      grep -q "^define(IPA_VERSION_IS_GIT_SNAPSHOT, no)" VERSION.m4
+      '
+  get-current-version:
+    - bash -c 'grep -m1 "^%define IPA_VERSION " freeipa.spec | cut -d" " -f3'
+  # Equivalent of `make archive`: build the source tarball from the work tree
+  create-archive:
+    - |-
+      bash -ec '
+      v="$(grep -m1 "^%define IPA_VERSION " freeipa.spec | cut -d" " -f3)"
+      t="$(mktemp -d)"
+      tar --exclude-vcs \
+          --exclude="./freeipa-*.tar.gz" \
+          --exclude="./*.src.rpm" \
+          --exclude="./freeipa.spec" \
+          --transform "s,^\.,freeipa-$v," \
+          -czf "$t/freeipa-$v.tar.gz" . &&
+      mv "$t/freeipa-$v.tar.gz" . &&
+      rmdir "$t" &&
+      echo "freeipa-$v.tar.gz"
+      '
+
+jobs:
+  - job: copr_build
+    trigger: pull_request
+    # check name "rpm-build:fedora-44-x86_64" is matched exactly by an external
+    # listener; never add an identifier (it suffixes the name). F44 matches
+    # ipatests/prci_definitions/gating.yaml (ci-*-f44 templates).
+    targets:
+      - fedora-44-x86_64
+    # freeipa-webui build runs npm clean-install
+    enable_net: true
