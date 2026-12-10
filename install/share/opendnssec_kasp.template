@@ -8,8 +8,8 @@
 			<Resign>PT2H</Resign>
 			<Refresh>P3D</Refresh>
 			<Validity>
-				<Default>P14D</Default>
-				<Denial>P14D</Denial>
+				<Default>P31D</Default>
+				<Denial>P31D</Denial>
 			</Validity>
 			<Jitter>PT12H</Jitter>
 			<InceptionOffset>PT3600S</InceptionOffset>
@@ -29,8 +29,9 @@
 		</Denial>
 
 		<Keys>
+			<!-- Allow for the default IPA/BIND DNSKEY TTL. -->
 			<!-- Parameters for both KSK and ZSK -->
-			<TTL>PT3600S</TTL>
+			<TTL>P1D</TTL>
 			<RetireSafety>PT3600S</RetireSafety>
 			<PublishSafety>PT3600S</PublishSafety>
 			<!-- <ShareKeys/> -->
@@ -55,7 +56,7 @@
 		<Zone>
 			<PropagationDelay>PT43200S</PropagationDelay>
 			<SOA>
-				<TTL>PT3600S</TTL>
+				<TTL>P1D</TTL>
 				<Minimum>PT3600S</Minimum>
 				<Serial>unixtime</Serial>
 			</SOA>
@@ -64,7 +65,7 @@
 		<Parent>
 			<PropagationDelay>PT9999S</PropagationDelay>
 			<DS>
-				<TTL>PT3600S</TTL>
+				<TTL>P1D</TTL>
 			</DS>
 			<SOA>
 				<TTL>PT172800S</TTL>
