@@ -319,6 +319,222 @@ class TestDNSOverTLS(IntegrationTest):
 @pytest.mark.skipif(
     osinfo.id == 'fedora' and osinfo.version_number < (42,),
     reason='Encrypted DNS not supported in Fedora < 42')
+class TestDNSOverTLS_Negative(IntegrationTest):
+    """Tests for invalid DNS over TLS installer options."""
+
+    topology = 'line'
+    num_replicas = 0
+    num_clients = 1
+
+    @classmethod
+    def install(cls, mh):
+        tasks.install_packages(cls.master, ['*ipa-server-encrypted-dns'])
+        tasks.install_packages(
+            cls.clients[0], ['*ipa-client-encrypted-dns'])
+
+    @pytest.fixture(autouse=True)
+    def cleanup_installed_master(self):
+        """Uninstall the master only if a rejected install configured IPA."""
+        yield
+        configured = self.master.run_command(
+            ["test", "-f", paths.IPA_DEFAULT_CONF], raiseonerr=False)
+        if configured.returncode == 0:
+            tasks.uninstall_master(self.master)
+
+    def test_install_dns_policy_enforced_without_dns_over_tls(self):
+        """
+        --dns-policy enforced is rejected unless --dns-over-tls is used.
+
+        An encrypted-only DNS policy must not be enabled without an
+        encrypted transport to serve queries.
+        """
+        args = [
+            "--dns-policy", "enforced"
+        ]
+        res = tasks.install_master(self.master, extra_args=args,
+                                   raiseonerr=False)
+        tasks.assert_error(
+            res,
+            "You cannot specify a --dns-policy option "
+            "without the --dns-over-tls option")
+
+    @pytest.mark.parametrize("extra_args, expected", [
+        (["--dns-over-tls",
+          "--dot-forwarder", "1.1.1.1#cloudflare-dns.com",
+          "--dns-over-tls-cert", "/etc/pki/tls/certs/certificate.pem"],
+         "You cannot specify a --dns-over-tls-key option without the "
+         "--dns-over-tls-cert option and vice versa"),
+        (["--dns-over-tls",
+          "--dot-forwarder", "1.1.1.1#cloudflare-dns.com",
+          "--dns-over-tls-key", "/etc/pki/tls/certs/privkey.pem"],
+         "You cannot specify a --dns-over-tls-key option without the "
+         "--dns-over-tls-cert option and vice versa"),
+        (["--dns-over-tls-cert", "/etc/pki/tls/certs/certificate.pem"],
+         "You cannot specify a --dns-over-tls-cert option without the "
+         "--dns-over-tls option"),
+        (["--dns-over-tls-key", "/etc/pki/tls/certs/privkey.pem"],
+         "You cannot specify a --dns-over-tls-key option without the "
+         "--dns-over-tls option"),
+    ], ids=["cert-without-key", "key-without-cert",
+            "cert-without-dot", "key-without-dot"])
+    def test_invalid_dot_cert_key_options(self, extra_args, expected):
+        """
+        Certificate and key options are only valid together and only
+        with --dns-over-tls.
+
+        Covers cert without key, key without cert, and either option
+        without --dns-over-tls.
+        """
+        res = tasks.install_master(self.master, extra_args=extra_args,
+                                   raiseonerr=False)
+        tasks.assert_error(res, expected)
+
+    def test_install_dot_forwarder_without_dns_over_tls(self):
+        """
+        --dot-forwarder is rejected unless --dns-over-tls is used.
+
+        A DNS over TLS forwarder has no effect without the TLS listener.
+        """
+        args = [
+            "--dot-forwarder", "1.1.1.1#cloudflare-dns.com"
+        ]
+        res = tasks.install_master(self.master, extra_args=args,
+                                   raiseonerr=False)
+        tasks.assert_error(
+            res,
+            "You cannot specify a --dot-forwarder option "
+            "without the --dns-over-tls option")
+
+    def test_install_dot_forwarder_without_setup_dns(self):
+        """
+        --dot-forwarder is rejected when DNS is not configured.
+
+        The check also applies when --dns-over-tls is requested, since
+        DNS must first be set up with --setup-dns.
+        """
+        args = [
+            "--dns-over-tls",
+            "--dot-forwarder", "1.1.1.1#cloudflare-dns.com",
+        ]
+        res = tasks.install_master(
+            self.master, setup_dns=False, extra_args=args,
+            raiseonerr=False)
+        tasks.assert_error(
+            res,
+            "You cannot specify a --dot-forwarder option "
+            "without the --setup-dns option")
+
+    def test_client_no_dnssec_validation_without_dns_over_tls(self):
+        """
+        The client installer rejects --no-dnssec-validation unless
+        --dns-over-tls is used.
+
+        Disabling validation only applies to the encrypted resolver.
+        """
+        args = [
+            "ipa-client-install", "-U",
+            "-w", self.clients[0].config.admin_password,
+            "--no-dnssec-validation",
+        ]
+        res = self.clients[0].run_command(args, raiseonerr=False)
+        tasks.assert_error(
+            res,
+            "You can not specify --no-dnssec-validation option "
+            "without the --dns-over-tls option")
+
+    def test_install_dnsovertls_without_dot_forwarder_master(self):
+        """
+        --dns-over-tls is rejected when no --dot-forwarder is given.
+
+        DNS over TLS needs at least one encrypted upstream forwarder.
+        """
+        args = [
+            "--dns-over-tls"
+        ]
+        res = tasks.install_master(self.master, extra_args=args,
+                                   raiseonerr=False)
+        tasks.assert_error(
+            res,
+            "You must specify --dot-forwarder when enabling DNS over TLS")
+
+    def test_install_dnsovertls_without_encrypted_dns_package_server(self):
+        """
+        The server installer fails when the ipa-server-encrypted-dns
+        package is missing.
+
+        The error must tell the admin which package is required.
+        """
+        tasks.uninstall_packages(
+            self.master, ['*ipa-server-encrypted-dns', 'unbound'])
+        try:
+            unbound_q = self.master.run_command(
+                ["rpm", "-q", "unbound"], raiseonerr=False)
+            assert unbound_q.returncode != 0
+            args = [
+                "--dns-over-tls",
+                "--dot-forwarder", "1.1.1.1#cloudflare-dns.com"
+            ]
+            res = tasks.install_master(self.master, extra_args=args,
+                                       raiseonerr=False)
+            tasks.assert_error(
+                res, "ipa-server-encrypted-dns must be installed")
+        finally:
+            tasks.install_packages(
+                self.master, ['*ipa-server-encrypted-dns'])
+
+    def test_install_dnsovertls_without_encrypted_dns_package_client(self):
+        """
+        The client installer fails when the ipa-client-encrypted-dns
+        package is missing.
+
+        The error must tell the admin which package is required.
+        """
+        tasks.uninstall_packages(
+            self.clients[0], ['*ipa-client-encrypted-dns', 'unbound'])
+        try:
+            unbound_q = self.clients[0].run_command(
+                ["rpm", "-q", "unbound"], raiseonerr=False)
+            assert unbound_q.returncode != 0
+            args = [
+                "ipa-client-install", "-U",
+                "-w", self.clients[0].config.admin_password,
+                "--dns-over-tls",
+            ]
+            res = self.clients[0].run_command(args, raiseonerr=False)
+            tasks.assert_error(
+                res, "ipa-client-encrypted-dns must be installed")
+        finally:
+            tasks.install_packages(
+                self.clients[0], ['*ipa-client-encrypted-dns'])
+
+    @pytest.mark.parametrize("extra_args, expected", [
+        (["--no-dnssec-validation"],
+         "You cannot specify a --no-dnssec-validation option without the "
+         "--setup-dns option"),
+        (["--dns-over-tls-cert", "/etc/pki/tls/certs/certificate.pem"],
+         "You cannot specify a --dns-over-tls-cert option without the "
+         "--setup-dns option"),
+        (["--dns-over-tls-key", "/etc/pki/tls/certs/privkey.pem"],
+         "You cannot specify a --dns-over-tls-key option without the "
+         "--setup-dns option"),
+    ], ids=["no-dnssec-validation", "dot-cert", "dot-key"])
+    def test_install_dot_options_without_setup_dns(self, extra_args,
+                                                   expected):
+        """
+        DNS over TLS options are rejected when --setup-dns is not used.
+
+        Covers --no-dnssec-validation, --dns-over-tls-cert and
+        --dns-over-tls-key with DNS disabled.
+        """
+        res = tasks.install_master(
+            self.master, setup_dns=False, extra_args=extra_args,
+            raiseonerr=False)
+        tasks.assert_error(res, expected)
+
+
+@pytest.mark.skipif(
+    osinfo.id == 'fedora' and osinfo.version_number < (42,),
+    reason='Encrypted DNS not supported in Fedora < 42')
 class TestDNSOverTLS_RelaxedPolicy(IntegrationTest):
     """Tests for DNS over TLS feature."""
 
