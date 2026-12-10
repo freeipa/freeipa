@@ -1020,3 +1020,123 @@ class TestExternalCAProfileScenarios(IntegrationTest):
             self.master, ipa_x509.MSCSTemplateV2, '1.2.3.4:100:200')
 
     # this is the end; no need to uninstall.
+
+
+def _ipa_ca_certs(ca_chain):
+    """Certificates in the IPA CA trust file that are not self-signed roots."""
+    return [cert for cert in ca_chain if cert.subject != cert.issuer]
+
+
+def _tls_peer_chain(host, port):
+    """Peer certificate chain from openssl s_client -showcerts (leaf first)."""
+    result = host.run_command(
+        [
+            'openssl', 's_client',
+            '-connect', '{}:{}'.format(host.hostname, port),
+            '-servername', host.hostname,
+            '-showcerts',
+        ],
+        stdin_text='\n',
+        raiseonerr=False,
+    )
+    chain = ipa_x509.load_certificate_list(result.stdout_text.encode('utf-8'))
+    assert chain, (
+        'empty TLS chain on {}:{} (openssl rc={})'.format(
+            host.hostname, port, result.returncode)
+    )
+    return chain
+
+
+def _assert_valid_ipa_intermediate(chain, ipa_serials, service):
+    """TLS intermediate must be one of the IPA CA certs still in ca.crt.
+
+    While the previous and renewed IPA CA certificates are both valid,
+    mod_ssl (httpd) and NSS (389-ds) may advertise either serial. That is
+    acceptable: clients only need a working chain.
+    """
+    assert len(chain) >= 2, (
+        '{} TLS chain too short (len={})'.format(service, len(chain))
+    )
+    intermediate_serial = chain[1].serial_number
+    assert intermediate_serial in ipa_serials, (
+        '{} intermediate serial {} not in IPA CA serials {}'.format(
+            service, intermediate_serial, sorted(ipa_serials))
+    )
+
+
+class TestExternalCARenewServiceChain(IntegrationTest):
+    """
+    After renewing an externally signed IPA CA, httpd and 389-ds must still
+    advertise a working IPA CA intermediate.
+
+    ipa-cacert-manage renew retains the previous IPA CA in /etc/ipa/ca.crt
+    (same subject and public key, new serial). While both certificates are
+    valid, either may be sent as the intermediate; the important property is
+    that the advertised chain remains usable.
+    """
+
+    def test_httpd_and_ds_chain_usable_after_external_ca_renew(self):
+        master = self.master
+        test_dir = master.config.test_dir
+
+        # Install with externally signed CA; keep the ExternalCA instance so
+        # the renew step is signed by the same root.
+        result = install_server_external_ca_step1(master)
+        assert result.returncode == 0
+
+        external_ca = ExternalCA()
+        root_ca_pem = external_ca.create_ca()
+        ipa_csr = master.get_file_contents(paths.ROOT_IPA_CSR)
+        ipa_ca_pem = external_ca.sign_csr(ipa_csr)
+
+        root_ca_fname = os.path.join(test_dir, ROOT_CA)
+        ipa_ca_fname = os.path.join(test_dir, IPA_CA)
+        master.put_file_contents(root_ca_fname, root_ca_pem)
+        master.put_file_contents(ipa_ca_fname, ipa_ca_pem)
+
+        result = install_server_external_ca_step2(
+            master, ipa_ca_fname, root_ca_fname)
+        assert result.returncode == 0
+
+        ca_chain = ipa_x509.load_certificate_list(
+            master.get_file_contents(paths.IPA_CA_CRT))
+        ipa_cas = _ipa_ca_certs(ca_chain)
+        assert len(ipa_cas) == 1
+        old_serial = ipa_cas[0].serial_number
+
+        # Renew IPA CA with the same external root.
+        result = master.run_command(
+            [paths.IPA_CACERT_MANAGE, 'renew', '--external-ca'])
+        assert result.returncode == 0
+
+        renew_csr = master.get_file_contents(paths.IPA_CA_CSR)
+        renewed_ipa_ca_pem = external_ca.sign_csr(renew_csr)
+        renewed_ipa_ca_fname = os.path.join(test_dir, 'ipa_ca_renewed.crt')
+        master.put_file_contents(renewed_ipa_ca_fname, renewed_ipa_ca_pem)
+
+        result = master.run_command([
+            paths.IPA_CACERT_MANAGE, 'renew',
+            '--external-cert-file={}'.format(renewed_ipa_ca_fname),
+            '--external-cert-file={}'.format(root_ca_fname),
+        ])
+        assert result.returncode == 0
+
+        result = master.run_command([paths.IPA_CERTUPDATE])
+        assert result.returncode == 0
+
+        renewed = ipa_x509.load_pem_x509_certificate(renewed_ipa_ca_pem)
+        new_serial = renewed.serial_number
+        assert new_serial != old_serial
+
+        # Previous and renewed IPA CA certificates both remain in the trust
+        # file after renew.
+        ca_chain = ipa_x509.load_certificate_list(
+            master.get_file_contents(paths.IPA_CA_CRT))
+        ipa_serials = {cert.serial_number for cert in _ipa_ca_certs(ca_chain)}
+        assert old_serial in ipa_serials
+        assert new_serial in ipa_serials
+
+        httpd_chain = _tls_peer_chain(master, 443)
+        ds_chain = _tls_peer_chain(master, 636)
+        _assert_valid_ipa_intermediate(httpd_chain, ipa_serials, 'httpd')
+        _assert_valid_ipa_intermediate(ds_chain, ipa_serials, '389-ds')
