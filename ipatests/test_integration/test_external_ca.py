@@ -101,6 +101,26 @@ def check_ipaca_issuerDN(host, expected_dn):
     assert "Issuer DN: {}".format(expected_dn) in result.stdout_text
 
 
+def get_httpd_served_chain(host):
+    """Return the certificates httpd presents in the TLS handshake on :443.
+
+    :returns: a list of IPACertificate objects, leaf first.
+    """
+    result = host.run_command(
+        ['openssl', 's_client', '-showcerts',
+         '-connect', '{}:443'.format(host.hostname),
+         '-servername', host.hostname],
+        stdin_text='\n',
+        ok_returncode=[0, 1],
+    )
+    pems = re.findall(
+        r'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----',
+        result.stdout_text, re.DOTALL,
+    )
+    return [ipa_x509.load_pem_x509_certificate(pem.encode('ascii'))
+            for pem in pems]
+
+
 def create_external_ca_with_subject(subject_attrs):
     """
     Create an external CA with custom subject attributes including non-standard
@@ -1020,3 +1040,92 @@ class TestExternalCAProfileScenarios(IntegrationTest):
             self.master, ipa_x509.MSCSTemplateV2, '1.2.3.4:100:200')
 
     # this is the end; no need to uninstall.
+
+
+class TestHTTPDServesRenewedCA(IntegrationTest):
+    """Regression test for httpd serving an outdated CA certificate.
+
+    After an external CA renewal, the IdM certificate store holds two CA
+    certificates with an identical subject (the old and the renewed one),
+    differing only in serial number and validity.  ipa-certupdate must write
+    the CA bundle so that, among certificates sharing a subject, the one with
+    the latest notAfter is listed first; otherwise OpenSSL-based consumers such
+    as Apache httpd may present the older, soon-to-expire certificate in the
+    TLS chain (while NSS-based 389-ds correctly serves the renewed one).
+
+    See ipalib.x509.prefer_latest_duplicate.
+    """
+
+    def _renew_with_external_ca(self, days):
+        """Renew the IPA CA with a freshly created external CA of the given
+        validity (in days) and refresh the local certificate databases."""
+        self.master.run_command(
+            [paths.IPA_CACERT_MANAGE, 'renew', '--external-ca'])
+        ipa_csr = self.master.get_file_contents(paths.IPA_CA_CSR)
+
+        external_ca = ExternalCA(days=days)
+        root_ca = external_ca.create_ca()
+        ipa_ca = external_ca.sign_csr(ipa_csr)
+
+        root_fname = os.path.join(
+            self.master.config.test_dir, 'chainorder_root.crt')
+        ipa_fname = os.path.join(
+            self.master.config.test_dir, 'chainorder_ipa.crt')
+        self.master.put_file_contents(root_fname, root_ca)
+        self.master.put_file_contents(ipa_fname, ipa_ca)
+
+        result = self.master.run_command(
+            [paths.IPA_CACERT_MANAGE, 'renew',
+             '--external-cert-file', ipa_fname,
+             '--external-cert-file', root_fname])
+        assert result.returncode == 0
+        result = self.master.run_command([paths.IPA_CERTUPDATE])
+        assert result.returncode == 0
+
+    def test_install_master(self):
+        tasks.install_master(self.master)
+
+    def test_create_duplicate_ca_certs(self):
+        # First external renewal (shorter validity): the "old" IPA CA.
+        self._renew_with_external_ca(days=1500)
+        # Second external renewal (longer validity): the "new" IPA CA, which
+        # shares the same subject and key as the old one.
+        self._renew_with_external_ca(days=3650)
+
+    def test_httpd_serves_renewed_ca(self):
+        # Certificates httpd presents on :443.
+        served_chain = get_httpd_served_chain(self.master)
+        assert served_chain, "openssl s_client returned no certificates"
+
+        # The leaf's issuer identifies the IPA CA subject, which is shared by
+        # the old and the renewed CA certificates.
+        ipa_ca_subject = served_chain[0].issuer_bytes
+
+        # All certificates with the IPA CA subject present in /etc/ipa/ca.crt.
+        ca_bundle = ipa_x509.load_certificate_list(
+            self.master.get_file_contents(paths.IPA_CA_CRT))
+        ipa_ca_certs = [
+            c for c in ca_bundle if c.subject_bytes == ipa_ca_subject
+        ]
+        assert len(ipa_ca_certs) >= 2, (
+            "expected the old and renewed IPA CA certificates to coexist in "
+            "{}, found {}".format(paths.IPA_CA_CRT, len(ipa_ca_certs)))
+
+        newest = max(ipa_ca_certs, key=lambda c: c.not_valid_after)
+
+        # 1. ipa-certupdate must order the renewed CA cert first among the
+        #    duplicate-subject certificates in the bundle.
+        assert ipa_ca_certs[0].serial_number == newest.serial_number, (
+            "ipa-certupdate did not write the renewed CA certificate first in "
+            "{}".format(paths.IPA_CA_CRT))
+
+        # 2. End-to-end: httpd must serve that renewed CA in the TLS chain.
+        served_ipa_ca = [
+            c for c in served_chain if c.subject_bytes == ipa_ca_subject
+        ]
+        assert len(served_ipa_ca) == 1, (
+            "expected exactly one IPA CA certificate in the served chain, got "
+            "{}".format(len(served_ipa_ca)))
+        assert served_ipa_ca[0].serial_number == newest.serial_number, (
+            "Apache served an outdated CA certificate in the TLS chain "
+            "instead of the renewed one")

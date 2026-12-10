@@ -33,6 +33,9 @@ import pytest
 
 from cryptography import x509 as crypto_x509
 from cryptography.x509.general_name import DNSName
+from cryptography.x509.oid import NameOID
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from ipalib import x509
 from ipapython.dn import DN
 
@@ -477,3 +480,93 @@ class test_ExternalCAProfile:
         out = StringIO()
         config.write(out)
         assert out.getvalue() == expected
+
+
+def _make_cert(cn, not_after_year, not_before_year=2020):
+    """Build a self-signed IPACertificate with the given common name and
+    validity window.  Each call uses a fresh key and random serial, so two
+    certs sharing a CN still differ in serial and key, mimicking a renewed CA
+    certificate that keeps the same subject.
+    """
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = crypto_x509.Name(
+        [crypto_x509.NameAttribute(NameOID.COMMON_NAME, cn)]
+    )
+    cert = (
+        crypto_x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(crypto_x509.random_serial_number())
+        .not_valid_before(
+            datetime.datetime(
+                not_before_year, 1, 1, tzinfo=datetime.timezone.utc
+            )
+        )
+        .not_valid_after(
+            datetime.datetime(
+                not_after_year, 1, 1, tzinfo=datetime.timezone.utc
+            )
+        )
+        .sign(key, hashes.SHA256())
+    )
+    return x509.load_pem_x509_certificate(
+        cert.public_bytes(serialization.Encoding.PEM)
+    )
+
+
+class test_prefer_latest_duplicate:
+    """Tests for x509.prefer_latest_duplicate ordering of CA bundles."""
+
+    def test_empty(self):
+        assert x509.prefer_latest_duplicate([]) == []
+
+    def test_single(self):
+        cert = _make_cert("CA", 2035)
+        assert x509.prefer_latest_duplicate([cert]) == [cert]
+
+    def test_accepts_generator(self):
+        cert = _make_cert("CA", 2035)
+        result = x509.prefer_latest_duplicate(c for c in [cert])
+        assert result == [cert]
+
+    def test_duplicate_subject_oldest_first_is_reordered(self):
+        old_ca = _make_cert("Certificate Authority", 2027)
+        new_ca = _make_cert("Certificate Authority", 2035)
+        # bundle as written today: old before new
+        result = x509.prefer_latest_duplicate([old_ca, new_ca])
+        assert result == [new_ca, old_ca]
+
+    def test_duplicate_subject_already_newest_first_unchanged(self):
+        old_ca = _make_cert("Certificate Authority", 2027)
+        new_ca = _make_cert("Certificate Authority", 2035)
+        result = x509.prefer_latest_duplicate([new_ca, old_ca])
+        assert result == [new_ca, old_ca]
+
+    def test_distinct_subjects_order_preserved(self):
+        root = _make_cert("Root CA", 2040)
+        inter = _make_cert("Intermediate CA", 2035)
+        leaf_ca = _make_cert("Sub CA", 2030)
+        certs = [root, inter, leaf_ca]
+        # no duplicate subjects: order must be left exactly as-is
+        assert x509.prefer_latest_duplicate(certs) == certs
+
+    def test_group_kept_at_first_appearance_position(self):
+        root = _make_cert("Root CA", 2040)
+        old_ca = _make_cert("Certificate Authority", 2027)
+        new_ca = _make_cert("Certificate Authority", 2035)
+        # root first, then the duplicated CA group (old before new)
+        result = x509.prefer_latest_duplicate([root, old_ca, new_ca])
+        # root stays first; CA group is reordered newest-first in place
+        assert result == [root, new_ca, old_ca]
+
+    def test_stable_for_equal_not_after(self):
+        first = _make_cert(
+            "Certificate Authority", 2035, not_before_year=2021
+        )
+        second = _make_cert(
+            "Certificate Authority", 2035, not_before_year=2022
+        )
+        # identical notAfter: original relative order must be preserved
+        result = x509.prefer_latest_duplicate([first, second])
+        assert result == [first, second]
