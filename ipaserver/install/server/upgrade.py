@@ -20,7 +20,7 @@ from augeas import Augeas
 from packaging.version import parse as parse_version
 
 from ipalib import api, x509
-from ipalib.constants import RENEWAL_CA_NAME, RA_AGENT_PROFILE, IPA_CA_RECORD
+from ipalib.constants import RENEWAL_CA_NAME, RA_AGENT_PROFILE, IPA_CA_RECORD, DNSSEC_TOKEN_LABEL
 from ipalib.install import certmonger
 from ipalib import sysrestore
 from ipalib.facts import is_ipa_configured
@@ -39,7 +39,7 @@ from ipapython.dn import DN
 from ipapython.version import KRB5_BUILD_VERSION
 from ipaplatform.constants import constants
 from ipaplatform.paths import paths
-from ipaserver import servroles
+from ipaserver import servroles, p11helper
 from ipaserver.install import installutils
 from ipaserver.install import dsinstance
 from ipaserver.install import httpinstance
@@ -612,131 +612,184 @@ def dnssec_set_openssl_provider(dnskeysyncd):
     return True
 
 
+class SoftHSM_to_Kryoptic:
+    def __init__(self, dnskeysyncd):
+        self.dnskeysyncd = dnskeysyncd
+
+        self.old_pin_path = paths.LEGACY_DNSSEC_SOFTHSM_PIN
+        self.old_pin_so_path = paths.LEGACY_DNSSEC_SOFTHSM_PIN_SO
+
+        self.old_pin = ""
+        self.old_pin_so = ""
+
+    def _set_migration_effectively_done(self):
+        sysupgrade.set_upgrade_state('dns', 'kryoptic_migration', True)
+
+    def _migration_effectively_done(self):
+        return sysupgrade.get_upgrade_state('dns', 'kryoptic_migration')
+
+    def migration_not_needed(self):
+        if self._migration_effectively_done():
+            return True
+
+        if (
+                self._softhsm_config_absent()
+                or self._softhsm_pin_absent()
+                ):
+            self._set_migration_effectively_done()
+            return True
+
+        return False
+
+    def _effectively_migrated(self):
+        return self._migration_effectively_done()
+
+    def _softhsm_config_absent(self):
+        softhsm_config_absent = not os.path.exists(paths.DNSSEC_SOFTHSM2_CONF)
+        return softhsm_config_absent
+
+    def _softhsm_pin_absent(self):
+        pin_absent = False
+        if not os.path.exists(self.old_pin_path):
+            logger.info('[DNSSEC migration] No SoftHSM PIN file found, '
+                        'skipping migration')
+            pin_absent = True
+        return pin_absent
+
+    def set_and_save_so_pin(self):
+        pin_length = 30
+        self.old_pin_so = ipautil.ipa_generate_password(
+            entropy_bits=0, special=None, min_len=pin_length)
+        logger.debug("Saving generated SO PIN to %s", paths.DNSSEC_HSM_PIN_SO)
+        with open(paths.DNSSEC_HSM_PIN_SO, 'w') as f:
+            os.fchmod(f.fileno(), 0o400)
+            f.write(self.old_pin_so)
+
+    def get_old_pins(self):
+        with open(self.old_pin_path, 'r') as f:
+            self.old_pin = f.read()
+
+        if os.path.exists(self.old_pin_so_path):
+            with open(self.old_pin_so_path, 'r') as f:
+                self.old_pin_so = f.read()
+        else:
+            self.set_and_save_so_pin()
+
+    def init_kryoptic(self):
+        dnskeysyncinstance.write_kryoptic_config()
+        logger.debug("Initializing Kryoptic token")
+        os.environ["KRYOPTIC_CONF"] = paths.DNSSEC_KRYOPTIC_CONF
+        p11helper.init_token(
+            paths.LIBKRYOPTIC_SO, DNSSEC_TOKEN_LABEL, self.old_pin_so, self.old_pin)
+
+    def cleanup_kryoptic(self):
+        ipautil.remove_file(
+            os.path.join(paths.DNSSEC_TOKENS_DIR, "kryoptic.sql"))
+        ipautil.remove_file(paths.DNSSEC_KRYOPTIC_CONF)
+
+    def _path_contains_object_files(self, path):
+        if not os.path.isdir(path):
+            return False
+        for f in os.listdir(path):
+            if f.endswith('.object'):
+                return True
+
+    def get_softhsm_token_dir(self):
+        for entry in os.listdir(paths.DNSSEC_TOKENS_DIR):
+            candidate = os.path.join(paths.DNSSEC_TOKENS_DIR, entry)
+            if self._path_contains_object_files(candidate):
+                return candidate
+        logger.warning("No SoftHSM token directory with .object files found, "
+                       "skipping key migration")
+        return None
+
+    def migrate_tokens(self):
+        cmd = [
+            paths.SOFTHSM_MIGRATE,
+            '-m', paths.LIBKRYOPTIC_SO,
+            '-i', 'kryoptic_conf=%s' % paths.DNSSEC_KRYOPTIC_CONF,
+            '-p', self.old_pin,
+            '-q', self.old_pin,
+            self.softhsm_token_dir,
+        ]
+        ipautil.run(cmd)
+        logger.info("SoftHSM token data migrated to Kryoptic")
+
+    def _rename_file_if_needed(self, source, dest):
+        if os.path.exists(source) and source != dest:
+            logger.debug("Renaming %s to %s", source, dest)
+            shutil.move(source, dest)
+
+    def _remove_softhsm_sysconfig_directives(self):
+        for sysconfig in (paths.SYSCONFIG_NAMED,
+                          paths.SYSCONFIG_IPA_DNSKEYSYNCD):
+            if os.path.exists(sysconfig):
+                directivesetter.set_directive(
+                    sysconfig, 'SOFTHSM2_CONF', None,
+                    quotes=False, separator='=')
+                directivesetter.set_directive(
+                    sysconfig, 'DNSSEC_SOFTHSM_PIN', None,
+                    quotes=False, separator='=')
+
+    def _remove_softhsm_content(self):
+        softhsm2_module = os.path.join(
+            paths.ETC_PKCS11_MODULES_DIR, "softhsm2.module")
+        ipautil.remove_file(softhsm2_module)
+
+        ipautil.remove_file(paths.DNSSEC_SOFTHSM2_CONF)
+
+    def migrate(self):
+        if self.migration_not_needed():
+            return False
+
+        logger.info('[Migrating DNSSEC token from SoftHSM to Kryoptic]')
+        self.get_old_pins()
+
+        try:
+            self.init_kryoptic()
+        except Exception:
+            logger.error("Failed to initialize Kryoptic token")
+            self.cleanup_kryoptic()
+            return False
+
+        self.softhsm_token_dir = self.get_softhsm_token_dir()
+        if self.softhsm_token_dir is None:
+            logger.warning("No SoftHSM token directory with .object files found, "
+                           "skipping key migration")
+        else:
+            try:
+                self.migrate_tokens()
+            except Exception:
+                logger.error("softhsm_migrate failed, migration will be retried "
+                             "on next upgrade")
+                self.cleanup_kryoptic()
+                return False
+
+        self._rename_file_if_needed(
+                self.old_pin_path, paths.DNSSEC_HSM_PIN)
+        self._rename_file_if_needed(
+                self.old_pin_so_path, paths.DNSSEC_HSM_PIN_SO)
+
+        self.dnskeysyncd.setup_named_openssl_conf()
+        self.dnskeysyncd.setup_named_sysconfig()
+        self.dnskeysyncd.setup_ipa_dnskeysyncd_sysconfig()
+
+        self._remove_softhsm_sysconfig_directives()
+
+        self._remove_softhsm_content()
+
+        self._set_migration_effectively_done()
+        logger.info("DNSSEC token migration from SoftHSM to Kryoptic completed")
+        return True
+
+
 def dnssec_migrate_softhsm_to_kryoptic(dnskeysyncd):
     """Migrate DNSSEC PKCS#11 token from SoftHSM to Kryoptic.
 
     Returns True if migration was performed and services need restart.
     """
-    if sysupgrade.get_upgrade_state('dns', 'kryoptic_migration'):
-        return False
-
-    if not os.path.exists(paths.DNSSEC_SOFTHSM2_CONF):
-        sysupgrade.set_upgrade_state('dns', 'kryoptic_migration', True)
-        return False
-
-    old_pin_path = paths.LEGACY_DNSSEC_SOFTHSM_PIN
-    old_pin_so_path = paths.LEGACY_DNSSEC_SOFTHSM_PIN_SO
-
-    if not os.path.exists(old_pin_path):
-        logger.info('[DNSSEC migration] No SoftHSM PIN file found, '
-                    'skipping migration')
-        sysupgrade.set_upgrade_state('dns', 'kryoptic_migration', True)
-        return False
-
-    logger.info('[Migrating DNSSEC token from SoftHSM to Kryoptic]')
-
-    with open(old_pin_path, 'r') as f:
-        user_pin = f.read()
-
-    so_pin = None
-    if os.path.exists(old_pin_so_path):
-        with open(old_pin_so_path, 'r') as f:
-            so_pin = f.read()
-
-    dnskeysyncinstance.write_kryoptic_config()
-
-    from ipalib.constants import DNSSEC_TOKEN_LABEL
-    from ipaserver import p11helper
-
-    if so_pin is None:
-        pin_length = 30
-        so_pin = ipautil.ipa_generate_password(
-            entropy_bits=0, special=None, min_len=pin_length)
-        logger.debug("Saving generated SO PIN to %s", paths.DNSSEC_HSM_PIN_SO)
-        with open(paths.DNSSEC_HSM_PIN_SO, 'w') as f:
-            os.fchmod(f.fileno(), 0o400)
-            f.write(so_pin)
-
-    logger.debug("Initializing Kryoptic token")
-    os.environ["KRYOPTIC_CONF"] = paths.DNSSEC_KRYOPTIC_CONF
-    try:
-        p11helper.init_token(
-            paths.LIBKRYOPTIC_SO, DNSSEC_TOKEN_LABEL, so_pin, user_pin)
-    except Exception:
-        logger.error("Failed to initialize Kryoptic token")
-        ipautil.remove_file(
-            os.path.join(paths.DNSSEC_TOKENS_DIR, "kryoptic.sql"))
-        ipautil.remove_file(paths.DNSSEC_KRYOPTIC_CONF)
-        return False
-
-    softhsm_token_dir = None
-    for entry in os.listdir(paths.DNSSEC_TOKENS_DIR):
-        candidate = os.path.join(paths.DNSSEC_TOKENS_DIR, entry)
-        if os.path.isdir(candidate):
-            for f in os.listdir(candidate):
-                if f.endswith('.object'):
-                    softhsm_token_dir = candidate
-                    break
-            if softhsm_token_dir:
-                break
-
-    if softhsm_token_dir is None:
-        logger.warning("No SoftHSM token directory with .object files found, "
-                       "skipping key migration")
-    else:
-        cmd = [
-            paths.SOFTHSM_MIGRATE,
-            '-m', paths.LIBKRYOPTIC_SO,
-            '-i', 'kryoptic_conf=%s' % paths.DNSSEC_KRYOPTIC_CONF,
-            '-p', user_pin,
-            '-q', user_pin,
-            softhsm_token_dir,
-        ]
-        try:
-            ipautil.run(cmd)
-            logger.info("SoftHSM token data migrated to Kryoptic")
-        except Exception:
-            logger.error("softhsm_migrate failed, migration will be retried "
-                         "on next upgrade")
-            ipautil.remove_file(
-                os.path.join(paths.DNSSEC_TOKENS_DIR, "kryoptic.sql"))
-            ipautil.remove_file(paths.DNSSEC_KRYOPTIC_CONF)
-            return False
-
-    if os.path.exists(old_pin_path) and old_pin_path != paths.DNSSEC_HSM_PIN:
-        logger.debug("Renaming %s to %s", old_pin_path, paths.DNSSEC_HSM_PIN)
-        shutil.move(old_pin_path, paths.DNSSEC_HSM_PIN)
-
-    if (os.path.exists(old_pin_so_path)
-            and old_pin_so_path != paths.DNSSEC_HSM_PIN_SO):
-        logger.debug("Renaming %s to %s",
-                     old_pin_so_path, paths.DNSSEC_HSM_PIN_SO)
-        shutil.move(old_pin_so_path, paths.DNSSEC_HSM_PIN_SO)
-
-    dnskeysyncd.setup_named_openssl_conf()
-    dnskeysyncd.setup_named_sysconfig()
-    dnskeysyncd.setup_ipa_dnskeysyncd_sysconfig()
-
-    # Remove stale SoftHSM directives from sysconfig files
-    for sysconfig in (paths.SYSCONFIG_NAMED,
-                      paths.SYSCONFIG_IPA_DNSKEYSYNCD):
-        if os.path.exists(sysconfig):
-            directivesetter.set_directive(
-                sysconfig, 'SOFTHSM2_CONF', None,
-                quotes=False, separator='=')
-            directivesetter.set_directive(
-                sysconfig, 'DNSSEC_SOFTHSM_PIN', None,
-                quotes=False, separator='=')
-
-    softhsm2_module = os.path.join(
-        paths.ETC_PKCS11_MODULES_DIR, "softhsm2.module")
-    ipautil.remove_file(softhsm2_module)
-
-    ipautil.remove_file(paths.DNSSEC_SOFTHSM2_CONF)
-
-    sysupgrade.set_upgrade_state('dns', 'kryoptic_migration', True)
-    logger.info("DNSSEC token migration from SoftHSM to Kryoptic completed")
-    return True
+    migrator = SoftHSM_to_Kryoptic(dnskeysyncd)
+    return migrator.migrate()
 
 
 def certificate_renewal_update(ca, kra, ds, http):

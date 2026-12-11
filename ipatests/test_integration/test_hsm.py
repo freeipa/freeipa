@@ -41,6 +41,7 @@ from ipatests.pytest_ipa.integration import tasks
 from ipatests.pytest_ipa.integration.env_config import get_global_config
 from ipalib import x509 as ipa_x509
 from ipaplatform.paths import paths
+from ipaserver import p11helper as _ipap11helper
 
 
 config = get_global_config()
@@ -66,11 +67,9 @@ def get_hsm_token(host):
     token_passwd = ''.join(
         random.choice(string.ascii_letters) for i in range(10)
     )
-    host.run_command(
-        ['runuser', '-u', 'pkiuser', '--',
-         'pkcs11-tool', '--module', hsm_lib_path,
-         '--init-token', '--label', token_name,
-         '--so-pin', token_passwd, '--init-pin', '--pin', token_passwd]
+    _ipap11helper.init_token(
+        hsm_lib_path, token_name, token_passwd, token_passwd,
+        lambda cmd: host.run_command(['runuser', '-u', 'pkiuser', '--'] + cmd)
     )
     return (token_name, token_passwd)
 
@@ -937,11 +936,9 @@ class TestHSMNegative(IntegrationTest):
         check_version(self.master)
         token_name = 'hsm:token'
         token_passwd = 'Secret123'
-        self.master.run_command(
-            ['runuser', '-u', 'pkiuser', '--',
-             'pkcs11-tool', '--module', hsm_lib_path,
-             '--init-token', '--label', token_name,
-             '--so-pin', token_passwd, '--init-pin', '--pin', token_passwd]
+        _ipap11helper.init_token(
+            hsm_lib_path, token_name, token_passwd, token_passwd,
+            lambda cmd: self.master.run_command(['runuser', '-u', 'pkiuser', '--'] + cmd)
         )
 
         # special character in token name

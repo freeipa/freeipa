@@ -1854,22 +1854,24 @@ def generate_master_key(p11, keylabel="dnssec-master", key_length=16,
                 p11.set_attribute(handle, CKA_WRAP, False)
 
 
-def init_token(library_path, label, so_pin, user_pin):
+def init_token(library_path, label, so_pin, user_pin, runner=None):
     """Initialize a new PKCS#11 token using pkcs11-tool.
 
     Creates the token, sets the SO PIN and user PIN.
     """
     from ipaplatform.paths import paths
     from ipapython.ipautil import run
+    if runner is None:
+        runner = run
 
-    run([
+    runner([
         paths.PKCS11_TOOL,
         '--module', library_path,
         '--init-token',
         '--label', label,
         '--so-pin', so_pin,
     ])
-    run([
+    runner([
         paths.PKCS11_TOOL,
         '--module', library_path,
         '--init-pin',
