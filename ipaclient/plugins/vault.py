@@ -103,7 +103,7 @@ def generate_symmetric_key(password, salt):
         backend=default_backend()
     )
 
-    return base64.b64encode(kdf.derive(password.encode('utf-8')))
+    return base64.urlsafe_b64encode(kdf.derive(password.encode('utf-8')))
 
 
 def encrypt(data, symmetric_key=None, public_key=None):
