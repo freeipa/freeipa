@@ -45,6 +45,20 @@ def remove_replica_public_keys(hostname):
     keysyncd.remove_replica_public_keys(hostname)
 
 
+def write_softhsm_config():
+    softhsm_conf_txt = (
+        "# SoftHSM v2 configuration file \n"
+        "directories.tokendir = %(tokens_dir)s\n"
+        "objectstore.backend = file"
+    ) % {
+        'tokens_dir': paths.DNSSEC_TOKENS_DIR,
+    }
+    logger.debug("Creating new softhsm config file")
+    with open(paths.DNSSEC_SOFTHSM2_CONF, 'w') as f:
+        os.fchmod(f.fileno(), 0o644)
+        f.write(softhsm_conf_txt)
+
+
 def write_kryoptic_config():
     """Generate and write the Kryoptic PKCS#11 TOML configuration file."""
     kryoptic_db = os.path.join(paths.DNSSEC_TOKENS_DIR, "kryoptic.sql")
@@ -71,6 +85,20 @@ def initialize_pkcs11_token(pin, pin_so):
         so_pin=pin_so,
         user_pin=pin,
     )
+
+
+def softhsm_initialize_pkcs11_token(pin, pin_so):
+    command = [
+        paths.SOFTHSM2_UTIL,
+        '--init-token',
+        '--free',  # use random free slot
+        '--label', DNSSEC_TOKEN_LABEL,
+        '--pin', pin,
+        '--so-pin', pin_so,
+    ]
+    logger.debug("Initializing tokens")
+    os.environ["SOFTHSM2_CONF"] = paths.DNSSEC_SOFTHSM2_CONF
+    ipautil.run(command, nolog=(pin, pin_so,))
 
 
 class DNSKeySyncInstance(service.Service):
