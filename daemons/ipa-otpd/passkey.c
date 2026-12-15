@@ -222,7 +222,7 @@ static int decode_json(const char *inp, size_t size, struct passkey_data *data)
     data->jdata = NULL;
     data->phase = -1;
 
-    ret = json_unpack(data->jroot, "{s:i, s?:s, s?:o}",
+    ret = json_unpack(data->jroot, "{s:i, s?:s, s?:O}",
                      "phase", &data->phase,
                      "state", &data->state,
                      "data", &data->jdata);
