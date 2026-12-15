@@ -2395,44 +2395,154 @@ class TestIPACommand(IntegrationTest):
         )
 
     def test_expiration_date_post_2038(self, expire_password):
-        """Test that expiration dates after 2038 function without
-           overflow.
+        """Test timestamps around and beyond krb5's 32-bit range.
         """
         testuser = 'testuser2038'
+        pre_2038_user = 'testuser2037'
+        reset_user = 'testuser2039reset'
+        far_future_user = 'testuser2107'
+        locked_user = 'testuser2039locked'
+        lockout_group = 'testuser2038lockout'
         password = 'Secret@123'
+        min_life_hours = 10 * 365 * 24
+        fail_interval = 50 * 365 * 24 * 60 * 60
+        base_dn = str(self.master.domain.basedn)
 
         tasks.kinit_admin(self.master)
         tasks.user_add(self.master, testuser, password=password)
+        for user in (pre_2038_user, reset_user, far_future_user,
+                     locked_user):
+            tasks.user_add(self.master, user, password=password)
+
         # A post-2038 expiration is beyond the password policy maximum
         # life, which ipa-pwd-extop now rejects. A krbMaxPwdLife of 0
         # means "never expire" and imposes no cap, so lift the maximum
-        # for the duration of the request and restore it afterwards.
+        # for these fixed dates.  A long minimum lifetime makes the
+        # admin-reset exemption observable after the clock is moved.
         self.master.run_command(
-            ['ipa', 'pwpolicy-mod', '--maxlife=0'],
+            ['ipa', 'pwpolicy-mod', '--maxlife=0',
+             '--minlife={}'.format(min_life_hours)],
         )
         try:
             self.master.run_command([
                 'ipa', 'user-mod', testuser, '--password-expiration',
                 '20381112175322Z',
             ])
+            self.master.run_command([
+                'ipa', 'user-mod', pre_2038_user, '--password-expiration',
+                '20370101000000Z',
+            ])
+            self.master.run_command([
+                'ipa', 'user-mod', far_future_user,
+                '--password-expiration', '21070101000000Z',
+            ])
+
+            # Mark the reset user as an administrator reset by making
+            # krbPasswordExpiration and krbLastPwdChange identical after
+            # 2038.  The normalized values must compare equal as time_t.
+            reset_dn = ('uid={user},cn=users,cn=accounts,{base_dn}'
+                        .format(user=reset_user, base_dn=base_dn))
+            reset_ldif = textwrap.dedent("""
+                dn: {dn}
+                changetype: modify
+                replace: krbLastPwdChange
+                krbLastPwdChange: 20390101000000Z
+                -
+                replace: krbPasswordExpiration
+                krbPasswordExpiration: 20390101000000Z
+                """).format(dn=reset_dn)
+            tasks.ldapmodify_dm(self.master, reset_ldif)
+
+            self.master.run_command(
+                ['ipa', 'group-add', lockout_group])
+            self.master.run_command([
+                'ipa', 'pwpolicy-add', lockout_group,
+                '--priority', '10',
+                '--maxlife', '0',
+                '--maxfail', '2',
+                '--failinterval', str(fail_interval),
+                '--lockouttime', '0',
+            ])
+            self.master.run_command([
+                'ipa', 'group-add-member', lockout_group,
+                '--users', locked_user,
+            ])
+            self.master.run_command([
+                'ipa', 'user-mod', locked_user, '--password-expiration',
+                '20500101000000Z',
+            ])
+
+            # A failed authentication after the last administrative
+            # unlock must remain locked.  Comparing the wrapped signed
+            # krb5_timestamp directly to the normalized time_t would make
+            # the 2039 failure appear older than the 2037 unlock.
+            locked_dn = ('uid={user},cn=users,cn=accounts,{base_dn}'
+                         .format(user=locked_user, base_dn=base_dn))
+            locked_ldif = textwrap.dedent("""
+                dn: {dn}
+                changetype: modify
+                replace: krbLoginFailedCount
+                krbLoginFailedCount: 1
+                -
+                replace: krbLastFailedAuth
+                krbLastFailedAuth: 20390101000000Z
+                -
+                replace: krbLastAdminUnlock
+                krbLastAdminUnlock: 20370101000000Z
+                """).format(dn=locked_dn)
+            tasks.ldapmodify_dm(self.master, locked_ldif)
+
+            # krb5 timestamps end at 2106-02-07.  A later LDAP date must
+            # be rejected by the KDB converter, not silently wrapped to an
+            # earlier timestamp.
+            result = self.master.run_command(
+                ['kadmin.local', 'getprinc', far_future_user],
+                raiseonerr=False)
+            output = result.stdout_text + result.stderr_text
+            assert result.returncode != 0, output
+            assert far_future_user in output, output
         finally:
             self.master.run_command(
-                ['ipa', 'pwpolicy-mod', '--maxlife=90'],
+                ['ipa', 'pwpolicy-mod', '--maxlife=90', '--minlife=1'],
             )
 
         tasks.kdestroy_all(self.master)
         expire_password(self.master)
 
-        new_password = "%s\n%s\n%s\n" % (password,
-                                         password,
-                                         password)
+        def change_expired_password(user):
+            new_password = "%s\n%s\n%s\n" % (password,
+                                             password,
+                                             password)
+            result = tasks.kinit_user(self.master, user, new_password)
+            output = result.stdout_text + result.stderr_text
+            assert 'Password expired' in output, output
 
-        # kinit_user will pass in the "password" value as stdin. We
-        # should see a prompt about an expired password and set a new
-        # one (to the same thing). If this kinit succeeds then the
-        # expiration date was honored and a new one can be set. Time will
-        # be restored on return from this function.
-        tasks.kinit_user(self.master, testuser, new_password)
+        # The current clock is after 2038.  The pre-2038 expiration
+        # specifically checks ordering across the signed/unsigned timestamp
+        # boundary.
+        change_expired_password(testuser)
+        change_expired_password(pre_2038_user)
+
+        # The reset user's password is only seven years old, but the
+        # matching expiration and last-change timestamps mean the
+        # ten-year minimum lifetime must be bypassed.
+        change_expired_password(reset_user)
+
+        result = tasks.kinit_user(self.master, locked_user, 'WrongPassword1',
+                                  raiseonerr=False)
+        assert result.returncode != 0, result.stdout_text + result.stderr_text
+
+        result = tasks.ldapsearch_dm(
+            self.master, locked_dn, ['krbLoginFailedCount'], scope='base')
+        assert 'krbLoginFailedCount: 2' in result.stdout_text, (
+            result.stdout_text + result.stderr_text)
+
+        result = tasks.kinit_user(self.master, locked_user, password,
+                                  raiseonerr=False)
+        output = result.stdout_text + result.stderr_text
+        assert result.returncode != 0, output
+        assert "client's credentials have been revoked" in output.lower(), (
+            output)
 
         # This must be the last test in this class because it moves
         # time and uninstalls the server when it is finished.

@@ -125,8 +125,8 @@ static krb5_error_code ipadb_check_pw_policy(krb5_context context,
      * value to detect admin password resets (where pw_expiration equals
      * last_pwd_change) and bypass the min_pwd_life check. */
     ret = ipapwd_check_policy(ied->pol, passwd, ied->user, time(NULL),
-                              db_entry->expiration,
-                              ied->pw_expiration,
+                              krb5_ts2tt(db_entry->expiration),
+                              krb5_ts2tt(ied->pw_expiration),
                               ied->last_pwd_change,
                               ied->pw_history);
     return ipapwd_error_to_kerr(context, ret);

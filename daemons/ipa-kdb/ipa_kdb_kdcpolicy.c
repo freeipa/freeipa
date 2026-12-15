@@ -193,7 +193,7 @@ ipa_kdcpolicy_check_as(krb5_context context, krb5_kdcpolicy_moddata moddata,
                 goto done;
             }
 
-            if (now > ied->pw_expiration) {
+            if (krb5_ts_after(now, ied->pw_expiration)) {
                 *status = "CLIENT KEY EXPIRED";
                 kerr = KRB5KDC_ERR_KEY_EXP;
                 goto done;

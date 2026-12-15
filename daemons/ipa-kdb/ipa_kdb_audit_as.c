@@ -96,7 +96,7 @@ void ipadb_audit_as_req(krb5_context kcontext,
             break;
         }
 
-        if (client->last_failed <= ied->last_admin_unlock) {
+        if (krb5_ts2tt(client->last_failed) <= ied->last_admin_unlock) {
             /* Reset fail_auth_count, and admin unlocked the account */
             client->fail_auth_count = 0;
             client->mask |= KMASK_FAIL_AUTH_COUNT;

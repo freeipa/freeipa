@@ -597,9 +597,8 @@ int ipadb_ldap_attr_to_krb5_timestamp(LDAP *lcontext, LDAPMessage *le,
     int ret = ipadb_ldap_attr_to_time_t(lcontext, le,
                                         attrname, &res_time);
     if (ret) return ret;
-    *result = (krb5_timestamp)res_time;
 
-    return 0;
+    return krb5_tt2ts(res_time, result);
 }
 
 int ipadb_ldap_attr_has_value(LDAP *lcontext, LDAPMessage *le,
