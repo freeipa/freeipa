@@ -43,6 +43,8 @@ When the IPA CA is the root CA (the default), it is not usually necessary to man
 .sp
 When the IPA CA is subordinate of an external CA, the renewal process involves submitting a CSR to the external CA and installing the newly issued certificate in IPA, which cannot be done automatically. It is necessary to manually renew the CA certificate in this setup.
 .sp
+Renewal requires a valid IPA CA certificate in the IPA certificate database. An expired earlier IPA CA certificate does not prevent renewal if another valid IPA CA certificate remains. If all IPA CA certificates have expired, this command cannot be used to recover the IPA CA. Follow the procedure for recovering from an expired IPA CA certificate in the documentation.
+.sp
 When the IPA CA is not configured, this command is not available.
 .RE
 .TP
