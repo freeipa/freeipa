@@ -2522,7 +2522,7 @@ def install_check(options):
             "be installed.")
     if options.no_dnssec_validation and not options.dns_over_tls:
         raise ScriptError(
-            "You can not specify --no-dnssec-validation option without the"
+            "You can not specify --no-dnssec-validation option without the "
             "--dns-over-tls option.")
 
     # Create the discovery instance
