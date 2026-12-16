@@ -66,7 +66,9 @@
 
 #pragma once
 
+#include <errno.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <time.h>
 #include <lber.h>
 #include <krb5/krb5.h>
@@ -160,6 +162,20 @@ int ipa_kstuples_to_string(krb5_key_salt_tuple *kst, int n_kst, char **str);
 static inline time_t
 krb5_ts2tt(krb5_timestamp timestamp) {
     return (time_t)(uint32_t)timestamp;
+}
+
+/* Convert a time_t to a krb5_timestamp, rejecting values outside the unsigned
+ * 32-bit timestamp range.  Negative signed time_t values become large uint64_t
+ * values, so they are rejected as well. */
+static inline krb5_error_code
+krb5_tt2ts(time_t timestamp, krb5_timestamp *result) {
+    if ((uint64_t)timestamp > UINT32_MAX) {
+        return ERANGE;
+    }
+
+    *result = (krb5_timestamp)timestamp;
+
+    return 0;
 }
 
 /* Increment a timestamp by a signed 32-bit interval, without relying on

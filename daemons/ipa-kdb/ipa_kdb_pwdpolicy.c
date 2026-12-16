@@ -380,7 +380,7 @@ krb5_error_code ipadb_check_policy_as(krb5_context kcontext,
         }
     }
 
-    if (client->last_failed <= ied->last_admin_unlock) {
+    if (krb5_ts2tt(client->last_failed) <= ied->last_admin_unlock) {
         /* admin unlocked the account */
         return 0;
     }
