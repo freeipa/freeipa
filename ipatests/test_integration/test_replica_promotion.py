@@ -1365,6 +1365,8 @@ class TestReplicaConn(IntegrationTest):
         )
         tasks.clear_sssd_cache(self.master)
 
+        Firewall(self.replica).enable_services(["freeipa-ldap",
+                                                "freeipa-ldaps"])
         self.replica.run_command(
             ["ipa-replica-install", "--setup-ca", "-U", "--ip-address",
              self.replica.ip, "--realm", self.replica.domain.realm,
@@ -1414,6 +1416,8 @@ class TestReplicaPromotionRandomPassword(IntegrationTest):
             'ipa', 'hostgroup-add-member', '--hosts',
             replica.hostname, 'ipaservers'
         ])
+        Firewall(replica).enable_services(["freeipa-ldap",
+                                           "freeipa-ldaps"])
         replica.run_command(
             ['ipa-replica-install', '-p', randpasswd, '-U']
         )
