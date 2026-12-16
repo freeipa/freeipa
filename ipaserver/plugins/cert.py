@@ -1807,6 +1807,14 @@ Search for existing certificates.
             ra_options['sizelimit'] = self.api.Backend.ldap2.size_limit
 
         result = collections.OrderedDict()
+        # The CA search is only authoritative (complete) when the caller
+        # supplied narrowing options: then certificates not present in its
+        # result can be pruned from the overall result.  When the search is
+        # narrowed internally (see the RHBZ#1669012 workaround below) the
+        # result does not cover certificates stored in LDAP only, e.g.
+        # certificates issued by a CA other than IPA, so it must not prune
+        # them.
+        complete = bool(ra_options)
 
         # workaround for RHBZ#1669012 and RHBZ#1695685
         # Improve performance for service, host and user case by also
@@ -1836,7 +1844,7 @@ Search for existing certificates.
         except errors.NotFound:
             if ra_options:
                 raise
-            return result, False, False
+            return result, False, complete
 
         ca_objs = self.api.Command.ca_find(
             timelimit=0,
@@ -1874,7 +1882,7 @@ Search for existing certificates.
 
             result[issuer, serial_number] = obj
 
-        return result, False, len(ca_objs) >= len(result)
+        return result, False, complete
 
     def _ldap_search(self, all, pkey_only, no_members, current_result,
                      **options):
@@ -1996,8 +2004,13 @@ Search for existing certificates.
         searches = [self._cert_search]
         if ca_enabled and self._ca_search_allowed():
             searches.append(self._ca_search)
-        # If we set any search option, we skip the LDAP search
+        # If we set a search option that only the CA search can narrow on,
+        # we skip the LDAP search
         # ideally we would want to perform narrowing search there as well
+        # The owner options (user, host, service) are intentionally not
+        # in this list: _ldap_search narrows by owner itself and must keep
+        # running so that certificates stored in the owner entries but not
+        # issued by the IPA CA are still found, e.g. by service-disable.
         if not any(name in options for name in [
                    'issuer', 'revocation_reason',
                    'cacn', 'subject',
@@ -2006,9 +2019,7 @@ Search for existing certificates.
                    'validnotbefore_from', 'validnotbefore_to',
                    'issuedon_from', 'issuedon_to',
                    'revokedon_from', 'revokedon_to',
-                   'status', 'users', 'no_users',
-                   'hosts', 'no_hosts',
-                   'services', 'no_services']):
+                   'status']):
             searches.append(self._ldap_search)
 
         for sub_search in searches:
