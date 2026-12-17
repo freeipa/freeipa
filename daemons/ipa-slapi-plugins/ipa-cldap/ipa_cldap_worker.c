@@ -231,7 +231,7 @@ static void ipa_cldap_respond(struct ipa_cldap_ctx *ctx,
         /* result */
         ret = ber_printf(be, "{it{s{{s[O]}}}}", req->id,
                          LDAP_RES_SEARCH_ENTRY, "", "netlogon", nbtblob);
-        if (ret == LBER_ERROR) {
+        if (ret == -1) {
             LOG("Failed to encode CLDAP reply\n");
             goto done;
         }
@@ -240,13 +240,13 @@ static void ipa_cldap_respond(struct ipa_cldap_ctx *ctx,
     /* As per MS-ADTS 6.3.3.3 always return SUCCESS even for invalid filters */
     ret = ber_printf(be, "{it{ess}}", req->id,
                          LDAP_RES_SEARCH_RESULT, 0, "", "");
-    if (ret == LBER_ERROR) {
+    if (ret == -1) {
         LOG("Failed to encode CLDAP reply\n");
         goto done;
     }
     /* get data blob */
     ret = ber_flatten(be, &bv);
-    if (ret == LBER_ERROR) {
+    if (ret == -1) {
         LOG("Failed to encode CLDAP reply\n");
         goto done;
     }
@@ -295,6 +295,7 @@ done:
 static struct ipa_cldap_req *ipa_cldap_recv_dgram(struct ipa_cldap_ctx *ctx)
 {
     struct ipa_cldap_req *req;
+    ssize_t dgsize;
 
     req = calloc(1, sizeof(struct ipa_cldap_req));
     if (!req) {
@@ -305,14 +306,15 @@ static struct ipa_cldap_req *ipa_cldap_recv_dgram(struct ipa_cldap_ctx *ctx)
     req->fd = ctx->sd;
     req->ss_len = sizeof(struct sockaddr_storage);
 
-    req->dgsize = recvfrom(req->fd, req->dgram, MAX_DG_SIZE, 0,
-                           (struct sockaddr *)&req->ss, &req->ss_len);
-    if (req->dgsize == -1) {
+    dgsize = recvfrom(req->fd, req->dgram, MAX_DG_SIZE, 0,
+                      (struct sockaddr *)&req->ss, &req->ss_len);
+    if (dgsize == -1) {
         LOG_TRACE("Failed to get datagram\n");
         free(req);
         return NULL;
     }
 
+    req->dgsize = dgsize;
     return req;
 }
 

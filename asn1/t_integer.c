@@ -11,7 +11,7 @@
 static const struct {
     long value;
     unsigned char bytes[2];
-    size_t size;
+    int size;
 } cases[] = {
     { 0, { 0x00 }, 1 },
     { 1, { 0x01 }, 1 },

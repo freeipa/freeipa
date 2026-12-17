@@ -101,7 +101,7 @@ int
 main(int argc, const char *argv[])
 {
     uint32_t otp;
-    int i;
+    size_t i;
 
     for (i = 0; i < sizeof(hotp_answers) / sizeof(*hotp_answers); i++) {
         assert(hotp(&hotp_token, i, &otp));

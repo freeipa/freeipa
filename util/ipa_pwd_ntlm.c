@@ -77,7 +77,7 @@ int encode_nt_key(char *newPasswd, uint8_t *nt_key)
     inc = newPasswd;
     outc = ucs2Passwd;
     cs = iconv(cd, &inc, &il, &outc, &ol);
-    if (cs == -1) {
+    if (cs == (size_t)-1) {
         iconv_close(cd);
         goto done;
     }

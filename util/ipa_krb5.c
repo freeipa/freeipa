@@ -51,7 +51,8 @@ static krb5_error_code ipa_get_random_salt(krb5_context krbctx,
                                            krb5_data *salt)
 {
     krb5_error_code kerr;
-    int i, v;
+    unsigned int i;
+    int v;
 
     /* make random salt */
     salt->length = KRB5P_SALT_SIZE;

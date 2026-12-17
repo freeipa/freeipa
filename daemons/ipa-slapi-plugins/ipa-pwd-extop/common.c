@@ -984,7 +984,7 @@ Slapi_Value **ipapwd_setPasswordHistory(Slapi_Mods *smods,
     char **new_pwd_history = NULL;
     int n = 0;
     int ret;
-    size_t i;
+    int i;
 
     pwd_history = slapi_entry_attr_get_charray(data->target,
                                                "passwordHistory");
