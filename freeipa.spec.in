@@ -190,8 +190,8 @@
 %global pki_version 11.7.0
 %endif
 
-# for PKI-API to function
-%global certmonger_version 0.79.21-1
+# for PKI-API to function; 0.80+ for ML-DSA cross-size rekey (certmonger #325)
+%global certmonger_version 0.80.1-1
 
 # RHEL 8.2+, F32+ has 3.58
 %global nss_version 3.44.0-4
