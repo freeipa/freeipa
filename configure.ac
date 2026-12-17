@@ -534,6 +534,25 @@ else
         AC_MSG_RESULT(no)
 fi
 
+AC_ARG_ENABLE([werror],
+    [AS_HELP_STRING([--enable-werror],
+        [Treat compiler warnings as errors, except deprecations
+         (default: enabled in Git checkouts)])],
+    [case "${enableval}" in
+        yes|no) enable_werror="$enableval" ;;
+        *) AC_MSG_ERROR([bad value ${enableval} for --enable-werror]) ;;
+     esac],
+    [if test -e "$srcdir/.git"; then
+         enable_werror=yes
+     else
+         enable_werror=no
+     fi])
+AC_MSG_CHECKING([whether to treat compiler warnings as errors])
+AC_MSG_RESULT([$enable_werror])
+if test "$enable_werror" = "yes"; then
+    CFLAGS="$CFLAGS -Werror -Wno-error=deprecated-declarations"
+fi
+
 AM_CONDITIONAL([VERBOSE_MAKE], [test "x${AM_DEFAULT_VERBOSITY}" == "x1"])
 
 dnl ---------------------------------------------------------------------------
