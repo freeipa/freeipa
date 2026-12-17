@@ -8,7 +8,8 @@ ML-DSA (post-quantum) certificate integration tests.
 Reuses :class:`~ipatests.test_integration.test_cert.TestInstallMasterClient`
 for legacy certmonger/profile scenarios. All PQC install options, helpers,
 and ML-DSA-specific test classes live in this module; ``test_cert.py`` is
-unchanged for RSA/default reference.
+unchanged for RSA/default reference. ML-DSA rekey/resubmit/expiry tests
+are on :class:`TestInstallMasterClientMLDSACA`.
 """
 
 # pylint: disable=no-member
@@ -18,6 +19,7 @@ unchanged for RSA/default reference.
 import os
 import random
 import string
+import time
 
 import pytest
 
@@ -117,26 +119,7 @@ class PQCMasterClientInstallBase(TestInstallMasterClient):
 
 
 class PQCCertHelpers:
-    """Reusable helper methods for ML-DSA certificate operations.
-
-    Provides CSR generation, certmonger enrollment, and cleanup helpers
-    for both RSA and ML-DSA certificates. All helpers use try/finally
-    for proper resource cleanup.
-
-    Methods:
-        _require_openssl_mldsa: Skip test if OpenSSL lacks ML-DSA support
-        _generate_user_csr: Generate RSA or ML-DSA CSR for user certs
-        _ipa_user_cert_request: Request cert via 'ipa cert-request'
-        _issue_user_certs: Full workflow to issue and validate user certs
-        _getcert_request_host_cert: Request host cert via certmonger
-        _cleanup_getcert_request: Stop tracking (by id and/or file) and
-            remove cert/key files
-
-    TODO: Add renewal/rekey helpers for future test scenarios:
-        - _getcert_resubmit: Manual cert renewal via 'getcert resubmit'
-        - _getcert_rekey: Re-key operation with new key type/size
-        - _simulate_cert_expiry: Trigger auto-renewal for expiry tests
-    """
+    """Helpers for ML-DSA CSR/certmonger enrollment and rekey checks."""
 
     mldsa_cert_keygen = 'ML-DSA-65'
 
@@ -145,10 +128,10 @@ class PQCCertHelpers:
             self.ipa_key_type, self.mldsa_cert_keygen
         )
 
-    def _require_openssl_mldsa(self, host=None):
+    def _require_openssl_mldsa(self, host=None, algorithm=None):
         host = host or self.master
         probe = os.path.join(paths.OPENSSL_PRIVATE_DIR, '.mldsa-probe.key')
-        algo = self._mldsa_algorithm()
+        algo = algorithm or self._mldsa_algorithm()
         try:
             gen = host.run_command(
                 ['openssl', 'genpkey', '-algorithm', algo, '-out', probe],
@@ -231,7 +214,10 @@ class PQCCertHelpers:
             )
             tasks.kdestroy_all(self.master)
 
-    def _getcert_request_host_cert(self, host, req_id, keygen=None):
+    def _getcert_request_host_cert(self, host, req_id, keygen=None,
+                                   key_size=None,
+                                   profile='caIPAserviceCert',
+                                   auto_renew=True):
         certfile = os.path.join(paths.OPENSSL_CERTS_DIR, '%s.pem' % req_id)
         keyfile = os.path.join(paths.OPENSSL_PRIVATE_DIR, '%s.key' % req_id)
         hostname = host.hostname
@@ -241,10 +227,14 @@ class PQCCertHelpers:
             '-k', keyfile, '-f', certfile,
             '-D', hostname, '-K', 'host/%s' % hostname,
             '-N', 'CN={}'.format(hostname),
-            '-U', 'id-kp-clientAuth', '-T', 'caIPAserviceCert',
+            '-U', 'id-kp-clientAuth', '-T', profile,
         ]
         if keygen:
             cmd_arg.extend(['-G', keygen])
+            if key_size is not None:
+                cmd_arg.extend(['-g', str(key_size)])
+        if not auto_renew:
+            cmd_arg.append('-R')
         result = host.run_command(cmd_arg)
         assert (
             'New signing request "%s" added.\n' % req_id in result.stdout_text
@@ -256,7 +246,7 @@ class PQCCertHelpers:
         list_out = host.run_command(
             ['getcert', 'list', '-i', req_id]
         ).stdout_text
-        assert 'profile: caIPAserviceCert' in list_out
+        assert 'profile: %s' % profile in list_out
         return certfile
 
     def _cleanup_getcert_request(
@@ -281,6 +271,151 @@ class PQCCertHelpers:
             files.extend(extra_files)
         if files:
             host.run_command(['rm', '-f'] + files, raiseonerr=False)
+
+    def _cert_public_key_label(self, host, certfile):
+        return host.run_command(
+            'openssl x509 -in %s -noout -text | grep Public-Key' % certfile
+        ).stdout_text
+
+    def _cert_pubkey_sha256(self, host, certfile):
+        """OpenSSL pubkey fingerprint (cryptography key_size is RSA-only)."""
+        return host.run_command(
+            'openssl x509 -in %s -noout -pubkey | openssl sha256' % certfile
+        ).stdout_text.strip()
+
+    def _keyfile_sha256(self, host, req_id):
+        keyfile = os.path.join(paths.OPENSSL_PRIVATE_DIR, '%s.key' % req_id)
+        return host.run_command(
+            ['openssl', 'sha256', keyfile]
+        ).stdout_text.strip()
+
+    def _cert_serial(self, host, certfile):
+        return host.run_command(
+            ['openssl', 'x509', '-in', certfile, '-noout', '-serial']
+        ).stdout_text.strip()
+
+    def _getcert_rekey(self, host, req_id, keygen=None, new_id=None):
+        cmd = ['getcert', 'rekey', '-i', req_id]
+        if keygen:
+            cmd.extend(['-G', keygen])
+            if keygen.startswith('ML-DSA-'):
+                cmd.extend(['-g', keygen.rsplit('-', 1)[-1]])
+        if new_id:
+            cmd.extend(['-I', new_id])
+        result = host.run_command(cmd)
+        wait_id = new_id or req_id
+        assert tasks.wait_for_request(host, wait_id, 300) == 'MONITORING'
+        return result
+
+    def _getcert_resubmit(self, host, req_id):
+        host.run_command(['getcert', 'resubmit', '-i', req_id])
+        assert tasks.wait_for_request(host, req_id, 300) == 'MONITORING'
+
+    def _import_short_lived_service_profile(self, profile_id, days=1):
+        profile_file = '/tmp/%s.cfg' % profile_id
+        tasks.kinit_admin(self.master)
+        try:
+            self.master.run_command([
+                'ipa', 'certprofile-show', 'caIPAserviceCert',
+                '--out', profile_file,
+            ])
+            self.master.run_command([
+                'sed', '-i',
+                '-e', 's/^profileId=.*/profileId=%s/' % profile_id,
+                '-e',
+                's/^policyset\\.serverCertSet\\.2\\.constraint\\.params'
+                '\\.range=.*/policyset.serverCertSet.2.constraint.params'
+                '.range=%d/' % (days + 1),
+                '-e',
+                's/^policyset\\.serverCertSet\\.2\\.default\\.params'
+                '\\.range=.*/policyset.serverCertSet.2.default.params'
+                '.range=%d/' % days,
+                profile_file,
+            ])
+            import_cmd = [
+                'ipa', 'certprofile-import', profile_id,
+                '--file', profile_file,
+                '--desc', 'Short-lived profile for PQC renewal tests',
+                '--store', 'true',
+            ]
+            result = self.master.run_command(import_cmd, raiseonerr=False)
+            if result.returncode != 0:
+                assert 'already exists' in result.stderr_text, (
+                    'certprofile-import failed: %s' % result.stderr_text)
+                self.master.run_command([
+                    'ipa', 'caacl-del-profile',
+                    'hosts_services_caIPAserviceCert',
+                    '--certprofiles', profile_id,
+                ], raiseonerr=False)
+                self.master.run_command(
+                    ['ipa', 'certprofile-del', profile_id], raiseonerr=False)
+                self.master.run_command(import_cmd)
+            self.master.run_command([
+                'ipa', 'caacl-add-profile',
+                'hosts_services_caIPAserviceCert',
+                '--certprofiles', profile_id,
+            ], raiseonerr=False)
+        finally:
+            self.master.run_command(
+                ['rm', '-f', profile_file], raiseonerr=False)
+            tasks.kdestroy_all(self.master)
+
+    def _cleanup_short_lived_service_profile(self, profile_id):
+        tasks.kinit_admin(self.master)
+        try:
+            self.master.run_command([
+                'ipa', 'caacl-del-profile',
+                'hosts_services_caIPAserviceCert',
+                '--certprofiles', profile_id,
+            ], raiseonerr=False)
+            self.master.run_command(
+                ['ipa', 'certprofile-del', profile_id], raiseonerr=False)
+        finally:
+            tasks.kdestroy_all(self.master)
+
+    def _simulate_cert_expiry(self, host, certfile, hours_before_expiry=2):
+        """Set clock near cert notAfter; returns prior UTC time for restore.
+
+        On failure after chronyd is stopped, restore the clock before
+        re-raising so the shared master is not left skewed.
+        """
+        original = host.run_command(
+            ['date', '-u', '+%Y-%m-%d %H:%M:%S']
+        ).stdout_text.strip()
+        try:
+            host.run_command(
+                ['systemctl', 'stop', 'chronyd'], raiseonerr=False
+            )
+            host.run_command(
+                'end=$(openssl x509 -in %s -noout -enddate | cut -d= -f2); '
+                'date -u -s "$(date -u -d "$end %d hours ago" '
+                '"+%%Y-%%m-%%d %%H:%%M:%%S")"'
+                % (certfile, hours_before_expiry)
+            )
+            host.run_command(['systemctl', 'restart', 'certmonger'])
+        except Exception:
+            self._restore_system_date(host, original)
+            raise
+        return original
+
+    def _restore_system_date(self, host, original_date):
+        host.run_command(['date', '-u', '-s', original_date], raiseonerr=False)
+        host.run_command(['systemctl', 'start', 'chronyd'], raiseonerr=False)
+
+    def _wait_for_cert_serial_change(self, host, req_id, certfile,
+                                     old_serial, timeout=300):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            status = tasks.wait_for_request(host, req_id, 30)
+            if status == 'MONITORING':
+                new_serial = self._cert_serial(host, certfile)
+                if new_serial != old_serial:
+                    return new_serial
+            time.sleep(5)
+        raise AssertionError(
+            'certmonger request %s did not renew within %ss '
+            '(serial still %s)' % (req_id, timeout, old_serial)
+        )
 
 
 class TestInstallMasterClientMLDSA(PQCMasterClientInstallBase,
@@ -343,23 +478,11 @@ class TestInstallMasterClientMLDSA(PQCMasterClientInstallBase,
 
 class TestInstallMasterClientMLDSACA(PQCMasterClientInstallBase,
                                      PQCCertHelpers):
-    """ML-DSA IPA service keys and ML-DSA CA signing keys.
+    """ML-DSA IPA service keys and ML-DSA CA, plus rekey/resubmit/expiry tests.
 
-    Inherits TestInstallMasterClient tests (via PQCMasterClientInstallBase),
-    including getcert -F CA-file creation, DNS/IP SAN + ACI issuance,
-    profile listing, multiple user certificates, light-weight / sub-CA
-    issuance, rekey, and certmonger tracking — run under a full ML-DSA
-    deployment (IPA service keys and CA signing keys).
-
-    Adds ML-DSA-specific coverage: CA key-type checks, mixed issuance
-    (RSA or ML-DSA CSR → ML-DSA CA), and certmonger enrollment from master
-    and client with ML-DSA or RSA keys.
-
-    Configuration:
-        ipa_key_type: 'mldsa' (default ML-DSA-65)
-        ca_key_type: 'mldsa' (default ML-DSA-65)
-
-    TODO: Add renewal/rekey test scenarios in future iterations.
+    Inherits TestInstallMasterClient tests (via PQCMasterClientInstallBase)
+    under a full ML-DSA deployment, and adds ML-DSA-specific issuance plus
+    certmonger rekey/resubmit/expiry coverage.
     """
 
     ipa_key_type = 'mldsa'
@@ -437,6 +560,204 @@ class TestInstallMasterClientMLDSACA(PQCMasterClientInstallBase,
             assert self.mldsa_cert_keygen in pk_out
         finally:
             self._cleanup_getcert_request(host, req_id=req_id)
+
+    def test_getcert_rekey_mldsa_same_size(self):
+        """Rekey ML-DSA-65 → ML-DSA-65; pubkey must change."""
+        req_id = 'mldsa-rekey-same'
+        try:
+            certfile = self._getcert_request_host_cert(
+                self.master, req_id, keygen=self.mldsa_cert_keygen,
+            )
+            before_fp = self._cert_pubkey_sha256(self.master, certfile)
+            assert self.mldsa_cert_keygen in self._cert_public_key_label(
+                self.master, certfile
+            )
+
+            self._getcert_rekey(
+                self.master, req_id, keygen=self.mldsa_cert_keygen,
+            )
+
+            after_fp = self._cert_pubkey_sha256(self.master, certfile)
+            assert self.mldsa_cert_keygen in self._cert_public_key_label(
+                self.master, certfile
+            )
+            assert before_fp != after_fp, (
+                'rekey should generate a new key pair (pubkey unchanged)'
+            )
+        finally:
+            self._cleanup_getcert_request(self.master, req_id=req_id)
+
+    def test_getcert_rekey_mldsa_cross_size(self):
+        """Rekey ML-DSA-65 → ML-DSA-87."""
+        target = 'ML-DSA-87'
+        self._require_openssl_mldsa(self.master, algorithm=target)
+        req_id = 'mldsa-rekey-cross'
+        try:
+            certfile = self._getcert_request_host_cert(
+                self.master, req_id, keygen=self.mldsa_cert_keygen,
+            )
+            before_fp = self._cert_pubkey_sha256(self.master, certfile)
+
+            self._getcert_rekey(self.master, req_id, keygen=target)
+
+            after_fp = self._cert_pubkey_sha256(self.master, certfile)
+            assert target in self._cert_public_key_label(
+                self.master, certfile
+            )
+            assert before_fp != after_fp
+        finally:
+            self._cleanup_getcert_request(self.master, req_id=req_id)
+
+    def test_getcert_resubmit_mldsa_preserves_key(self):
+        """Resubmit renews cert and keeps the ML-DSA key."""
+        req_id = 'mldsa-resubmit-key'
+        try:
+            certfile = self._getcert_request_host_cert(
+                self.master, req_id, keygen=self.mldsa_cert_keygen,
+            )
+            before_fp = self._cert_pubkey_sha256(self.master, certfile)
+            before_key = self._keyfile_sha256(self.master, req_id)
+            before_serial = self._cert_serial(self.master, certfile)
+
+            self._getcert_resubmit(self.master, req_id)
+
+            after_fp = self._cert_pubkey_sha256(self.master, certfile)
+            after_key = self._keyfile_sha256(self.master, req_id)
+            after_serial = self._cert_serial(self.master, certfile)
+            assert self.mldsa_cert_keygen in self._cert_public_key_label(
+                self.master, certfile
+            )
+            assert before_fp == after_fp, (
+                'resubmit must preserve the existing ML-DSA public key'
+            )
+            assert before_key == after_key, (
+                'resubmit must preserve the existing ML-DSA private key file'
+            )
+            assert before_serial != after_serial, (
+                'resubmit should issue a new certificate (serial unchanged)'
+            )
+        finally:
+            self._cleanup_getcert_request(self.master, req_id=req_id)
+
+    def test_getcert_resubmit_mldsa_split_g_preserves_key(self):
+        """Request with ``-G ML-DSA -g 65``; resubmit keeps the key."""
+        req_id = 'mldsa-resubmit-Gg'
+        try:
+            certfile = self._getcert_request_host_cert(
+                self.master, req_id, keygen='ML-DSA', key_size=65,
+            )
+            before_fp = self._cert_pubkey_sha256(self.master, certfile)
+            before_key = self._keyfile_sha256(self.master, req_id)
+            before_serial = self._cert_serial(self.master, certfile)
+            assert self.mldsa_cert_keygen in self._cert_public_key_label(
+                self.master, certfile
+            )
+
+            self._getcert_resubmit(self.master, req_id)
+
+            assert before_fp == self._cert_pubkey_sha256(
+                self.master, certfile
+            )
+            assert before_key == self._keyfile_sha256(self.master, req_id)
+            assert before_serial != self._cert_serial(self.master, certfile)
+        finally:
+            self._cleanup_getcert_request(self.master, req_id=req_id)
+
+    def test_getcert_rekey_mldsa_rejected_mismatch_preserves_key(self):
+        """Rejected mismatched rekey must not corrupt later resubmit."""
+        req_id = 'mldsa-rekey-bad-Gg'
+        try:
+            certfile = self._getcert_request_host_cert(
+                self.master, req_id, keygen=self.mldsa_cert_keygen,
+            )
+            before_fp = self._cert_pubkey_sha256(self.master, certfile)
+            before_key = self._keyfile_sha256(self.master, req_id)
+
+            bad = self.master.run_command(
+                ['getcert', 'rekey', '-i', req_id,
+                 '-G', 'ML-DSA-44', '-g', '65'],
+                raiseonerr=False,
+            )
+            err = '%s\n%s' % (bad.stdout_text, bad.stderr_text)
+            assert 'Invalid key size' in err, err
+            assert before_fp == self._cert_pubkey_sha256(
+                self.master, certfile
+            )
+            assert before_key == self._keyfile_sha256(self.master, req_id)
+
+            before_serial = self._cert_serial(self.master, certfile)
+            self._getcert_resubmit(self.master, req_id)
+
+            assert self.mldsa_cert_keygen in self._cert_public_key_label(
+                self.master, certfile
+            )
+            assert before_fp == self._cert_pubkey_sha256(
+                self.master, certfile
+            )
+            assert before_key == self._keyfile_sha256(self.master, req_id)
+            assert before_serial != self._cert_serial(self.master, certfile)
+        finally:
+            self._cleanup_getcert_request(self.master, req_id=req_id)
+
+    def test_getcert_rekey_mldsa_request_id(self):
+        """Rename request id with rekey ``-I``."""
+        req_id = 'mldsa-rekey-id'
+        new_req_id = 'mldsa-rekey-id-new'
+        try:
+            self._getcert_request_host_cert(
+                self.master, req_id, keygen=self.mldsa_cert_keygen,
+            )
+            result = self._getcert_rekey(
+                self.master, req_id, new_id=new_req_id,
+            )
+            assert new_req_id in result.stdout_text
+
+            result = self._getcert_rekey(
+                self.master, new_req_id, new_id=req_id,
+            )
+            assert req_id in result.stdout_text
+        finally:
+            self._cleanup_getcert_request(self.master, req_id=req_id)
+            self._cleanup_getcert_request(self.master, req_id=new_req_id)
+
+    def test_getcert_mldsa_autorenew_on_expiry(self):
+        """Near-expiry autorenew keeps the ML-DSA key (short-lived profile)."""
+        profile = 'caIPAserviceCertPQCShort'
+        req_id = 'mldsa-expiry-renew'
+        restore = None
+        try:
+            self._import_short_lived_service_profile(profile, days=1)
+            certfile = self._getcert_request_host_cert(
+                self.master, req_id,
+                keygen=self.mldsa_cert_keygen,
+                profile=profile,
+                auto_renew=False,
+            )
+            before_fp = self._cert_pubkey_sha256(self.master, certfile)
+            before_serial = self._cert_serial(self.master, certfile)
+
+            self.master.run_command([
+                'getcert', 'start-tracking', '-i', req_id, '-r',
+            ])
+            restore = self._simulate_cert_expiry(
+                self.master, certfile, hours_before_expiry=2,
+            )
+            self._wait_for_cert_serial_change(
+                self.master, req_id, certfile, before_serial,
+            )
+
+            after_fp = self._cert_pubkey_sha256(self.master, certfile)
+            assert self.mldsa_cert_keygen in self._cert_public_key_label(
+                self.master, certfile
+            )
+            assert before_fp == after_fp, (
+                'autorenew on expiry must preserve the ML-DSA public key'
+            )
+        finally:
+            if restore is not None:
+                self._restore_system_date(self.master, restore)
+            self._cleanup_getcert_request(self.master, req_id=req_id)
+            self._cleanup_short_lived_service_profile(profile)
 
 
 class PQCEnrollmentInstall(IntegrationTest, PQCCertHelpers):
