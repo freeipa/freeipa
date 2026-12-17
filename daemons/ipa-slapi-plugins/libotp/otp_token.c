@@ -161,7 +161,8 @@ static bool validate(struct otp_token *token, time_t now, ssize_t step,
     case TYPE_TOTP:
         attr = T("watermark");
         step = (now + token->totp.offset) / token->totp.step + step;
-        if (token->totp.watermark > 0 && step < token->totp.watermark)
+        if (token->totp.watermark > 0 &&
+            (uint64_t)step < token->totp.watermark)
             return false;
         break;
     case TYPE_HOTP:
@@ -451,7 +452,7 @@ static bool bvtod(const struct berval *code, int digits, uint32_t *out)
 {
     *out = 0;
 
-    if (code == NULL || digits <= 0 || code->bv_len < digits)
+    if (code == NULL || digits <= 0 || code->bv_len < (ber_len_t)digits)
         return false;
 
     for (ber_len_t i = code->bv_len - digits; i < code->bv_len; i++) {

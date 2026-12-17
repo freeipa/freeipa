@@ -937,8 +937,7 @@ static int ipapwd_pre_mod(Slapi_PBlock *pb)
                 is_smb = 0;
                 is_ipant = 0;
 
-                /* After examining the output of covscan, we think that this
-                 * fallthrough is intentional.*/
+                /* Fall through */
             case LDAP_MOD_ADD:
                 if (!lmod->mod_bvalues ||
                     !lmod->mod_bvalues[0]) {
@@ -1267,7 +1266,7 @@ static int ipapwd_regen_nthash(Slapi_PBlock *pb, Slapi_Mods *smods,
 
     ret = LDAP_UNWILLING_TO_PERFORM;
 
-    for (size_t i = 0; i < num_keys; i++) {
+    for (int i = 0; i < num_keys; i++) {
         char nthash[16];
         krb5_enc_data cipher;
         krb5_data plain;

@@ -640,8 +640,8 @@ int ipapwd_CheckPolicy(struct ipapwd_data *data)
 
             /* let set the entry password property according to its
              * entry password policy (done with ipapwd_getPolicy)
-             * For this intentional fallthrough here
              */
+            /* Fall through */
         case IPA_CHANGETYPE_DSMGR:
             /* PassSync agents and Directory Manager can administratively
              * change the password without expiring it.
@@ -984,7 +984,7 @@ Slapi_Value **ipapwd_setPasswordHistory(Slapi_Mods *smods,
     char **new_pwd_history = NULL;
     int n = 0;
     int ret;
-    size_t i;
+    int i;
 
     pwd_history = slapi_entry_attr_get_charray(data->target,
                                                "passwordHistory");
