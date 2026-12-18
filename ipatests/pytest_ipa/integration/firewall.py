@@ -34,6 +34,14 @@ class FirewallBase(abc.ABC):
         """Disable firewall rules for list of services"""
 
     @abc.abstractmethod
+    def enable_ports(self, ports):
+        """Enable firewall rules for list of ports (e.g. ['8443/tcp'])"""
+
+    @abc.abstractmethod
+    def disable_ports(self, ports):
+        """Disable firewall rules for list of ports (e.g. ['8443/tcp'])"""
+
+    @abc.abstractmethod
     def passthrough_rule(self, rule, ipv=None):
         """Generic method to get direct passthrough rules to
         rule is an ip[6]tables rule without using the ip[6]tables command.
@@ -92,6 +100,12 @@ class NoOpFirewall(FirewallBase):
         pass
 
     def disable_services(self, services):
+        pass
+
+    def enable_ports(self, ports):
+        pass
+
+    def disable_ports(self, ports):
         pass
 
     def passthrough_rule(self, rule, ipv=None):
@@ -170,6 +184,22 @@ class FirewallD(FirewallBase):
         args = []
         for service in services:
             args.extend(["--remove-service", service])
+        self._rp_action(args)
+
+    def enable_ports(self, ports):
+        """Enable list of ports in firewalld runtime and permanent
+        environment. Each port is a firewalld port spec, e.g. '8443/tcp'."""
+        args = []
+        for port in ports:
+            args.extend(["--add-port", port])
+        self._rp_action(args)
+
+    def disable_ports(self, ports):
+        """Disable list of ports in firewalld runtime and permanent
+        environment. Each port is a firewalld port spec, e.g. '8443/tcp'."""
+        args = []
+        for port in ports:
+            args.extend(["--remove-port", port])
         self._rp_action(args)
 
     def passthrough_rule(self, rule, ipv=None):
@@ -264,6 +294,12 @@ class Firewall(FirewallBase):
 
     def disable_services(self, services):
         self.firewall.disable_services(services)
+
+    def enable_ports(self, ports):
+        self.firewall.enable_ports(ports)
+
+    def disable_ports(self, ports):
+        self.firewall.disable_ports(ports)
 
     def passthrough_rule(self, rule, ipv=None):
         self.firewall.passthrough_rule(rule, ipv)

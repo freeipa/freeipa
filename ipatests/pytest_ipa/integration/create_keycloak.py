@@ -4,6 +4,7 @@ import time
 
 from ipaplatform.paths import paths
 from ipatests.pytest_ipa.integration import tasks
+from ipatests.pytest_ipa.integration.firewall import Firewall
 
 
 def setup_keycloakserver(host, version='26.4.4'):
@@ -105,6 +106,10 @@ def setup_keycloakserver(host, version='26.4.4'):
     host.run_command(['bash'])
     host.run_command(
         ['su', '-', 'keycloak', '-c', '/opt/keycloak/bin/kc.sh build'])
+    # Keycloak listens on 8443. When firewalld is active (common on FIPS CI
+    # images), remote IPA hosts cannot reach the IdP and oidc_child fails with
+    # "No route to host" / kinit Pre-authentication failed: Invalid argument.
+    Firewall(host).enable_ports(["8443/tcp"])
     host.run_command(["systemctl", "start", "keycloak"])
     host.run_command(["/opt/keycloak/bin/kc.sh", "show-config"])
 
@@ -170,6 +175,7 @@ def uninstall_keycloak(host):
     host.run_command(["systemctl", "stop", "keycloak"], raiseonerr=False)
     host.run_command(["getcert", "stop-tracking", "-k", key, "-f", crt],
                      raiseonerr=False)
+    Firewall(host).disable_ports(["8443/tcp"])
     host.run_command(["rm", "-rf", "/opt/keycloak",
                       "/etc/sysconfig/keycloak",
                       "/etc/systemd/system/keycloak.service",
